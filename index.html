@@ -2226,22 +2226,30 @@
         }
         el('form-login').addEventListener('submit', layarPenuh);
 
+        const iOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+        let instalDitutup = false;
+        // Chrome/Edge hanya mengirim promptInstal bila aplikasi BELUM terpasang
         function tawarkanInstal() {
-            if (diAppsScript || terpasang() || bacaSesi()) return;   // bacaSesi: hanya muat ulang halaman
+            if (diAppsScript || terpasang() || instalDitutup || bacaSesi() || sid) return;
+            if (!promptInstal && !iOS) return;
+            if (el('login-password').value) return;   // jangan menyela pengisian
+            if (iOS) {
+                el('teks-instal').textContent = 'Di Safari: tekan tombol Bagikan, lalu pilih "Tambah ke Layar Utama".';
+                el('btn-instal').classList.add('hidden');
+            }
             tampilLapis('layar-instal', true);
         }
-        el('btn-abaikan').onclick = () => { tampilLapis('layar-instal', false); layarPenuh(); };
+        function tutupInstal() { instalDitutup = true; tampilLapis('layar-instal', false); }
+        window.addEventListener('beforeinstallprompt', tawarkanInstal);   // bila datang belakangan
+        window.addEventListener('appinstalled', () => { promptInstal = null; tutupInstal(); });
+        el('btn-abaikan').onclick = () => { tutupInstal(); layarPenuh(); };
         el('btn-instal').onclick = async () => {
-            if (!promptInstal) {
-                el('teks-instal').textContent = /iphone|ipad|ipod/i.test(navigator.userAgent)
-                    ? 'Di Safari: tekan tombol Bagikan, lalu pilih "Tambah ke Layar Utama".'
-                    : 'Buka menu browser, lalu pilih "Instal aplikasi" atau "Tambahkan ke layar utama". Jika tidak ada, mungkin aplikasi sudah terpasang.';
-                return;
-            }
-            const p = promptInstal; promptInstal = null;
-            p.prompt();
-            const { outcome } = await p.userChoice;
-            if (outcome === 'accepted') tampilLapis('layar-instal', false);
+            const p = promptInstal;
+            if (!p) { tutupInstal(); return; }
+            promptInstal = null;
+            p.prompt();              // jendela instal bawaan browser
+            await p.userChoice;
+            tutupInstal();           // dipasang atau dibatalkan, lanjut ke login
         };
 
         let izinKeluar = false;
@@ -2254,7 +2262,7 @@
             pasangPenjaga();
             if (busy > 0) return;
             if (!el('modal-overlay').classList.contains('hidden')) { closeModal(); return; }
-            if (!el('layar-instal').classList.contains('hidden')) { tampilLapis('layar-instal', false); return; }
+            if (!el('layar-instal').classList.contains('hidden')) { tutupInstal(); return; }
             if (sedangUjian()) { tanyaKeluar('dashboard'); return; }
             if (!el('view-admin').classList.contains('hidden')) {
                 const awal = allowedTabs()[0];

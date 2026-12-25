@@ -243,22 +243,12 @@
         body.mengetik #view-login .logo, body.mengetik #view-login h1 ~ p { display: none; }
         body.mengetik #view-login .mb-4 { margin: 0; }
         body.mengetik #view-login h1 { font-size: 15px; }
+        body.mengetik #layar-instal { display: none; }
         body.mengetik #modal-overlay { align-items: flex-start; overflow-y: auto; }
         body.mengetik #modal-overlay #modal-box { margin-bottom: 60vh; flex-shrink: 0; }
     </style>
 </head>
 <body class="min-h-screen text-slate-800 antialiased">
-
-    <!-- Ajakan instal, tampil saat dibuka di browser -->
-    <div id="layar-instal" role="dialog" aria-modal="true" aria-labelledby="judul-instal" class="fixed inset-0 z-[105] hidden items-center justify-center p-5" style="background:#0b1f56">
-        <div class="w-full max-w-xs bg-white rounded-3xl p-6 text-center">
-            <span class="logo w-20 h-20 mx-auto" role="img" aria-label="Logo"></span>
-            <h2 id="judul-instal" class="mt-3 text-lg font-extrabold text-navy-900">Instal Ujian Online</h2>
-            <p id="teks-instal" class="mt-1 text-sm text-slate-600">Pasang di perangkat ini agar terbuka layar penuh.</p>
-            <button type="button" id="btn-instal" class="mt-5 w-full py-3 rounded-xl bg-navy-800 text-white font-bold text-sm">Instal</button>
-            <button type="button" id="btn-abaikan" class="mt-2 w-full py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Abaikan</button>
-        </div>
-    </div>
 
     <!-- Tampil setelah keluar bila browser tidak mengizinkan jendela ditutup otomatis -->
     <div id="layar-selesai" class="fixed inset-0 z-[106] hidden flex-col items-center justify-center gap-4 p-6 text-center text-white" style="background:#0b1f56">
@@ -285,6 +275,12 @@
     <!-- 1. HALAMAN LOGIN & AUTENTIKASI             -->
     <!-- ========================================== -->
     <div id="view-login" class="min-h-screen bg-login-gradient flex items-center justify-center p-4">
+        <!-- Ajakan instal kecil, hanya di halaman login saat dibuka di browser -->
+        <div id="layar-instal" class="fixed left-1/2 -translate-x-1/2 z-40 hidden items-center gap-2 rounded-full bg-white border border-slate-200 shadow-md pl-3 pr-1 py-1 text-xs text-slate-600 whitespace-nowrap" style="bottom: calc(8px + env(safe-area-inset-bottom, 0px))">
+            <span id="teks-instal">Pasang aplikasi?</span>
+            <button type="button" id="btn-instal" class="px-3 py-1 rounded-full bg-navy-800 text-white font-bold">Instal</button>
+            <button type="button" id="btn-abaikan" class="px-2 py-1 rounded-full text-slate-500 font-semibold">Abaikan</button>
+        </div>
         <div class="w-full max-w-md">
             <!-- Kartu Login -->
             <div class="bg-white rounded-2xl shadow-2xl overflow-hidden fade-in">
@@ -2207,7 +2203,7 @@
                 <p class="mt-2 text-sm text-slate-600">Jika ujian sudah dimulai, waktu tetap berjalan.</p>
                 <div class="mt-5 flex gap-2">
                     <button onclick="yaKeluar()" class="flex-1 py-2.5 rounded-xl bg-slate-200 text-slate-700 font-bold text-sm">Ya</button>
-                    <button onclick="closeModal(); layarPenuh()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">Tidak</button>
+                    <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">Tidak</button>
                 </div>
             </div>`);
         }
@@ -2227,38 +2223,29 @@
         const el = id => document.getElementById(id);
         const tampilLapis = (id, ya) => { el(id).classList.toggle('hidden', !ya); el(id).classList.toggle('flex', ya); };
 
-        // browser hanya mengizinkan layar penuh sesudah ada ketukan/klik
-        function layarPenuh() {
-            const d = document.documentElement;
-            if (document.fullscreenElement || !d.requestFullscreen) return;
-            d.requestFullscreen().catch(() => {});
-        }
-        el('form-login').addEventListener('submit', layarPenuh);
+        // Layar penuh diatur manifest.webmanifest pada aplikasi terpasang (tanpa catatan dari browser)
 
         const iOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
         let instalDitutup = false;
-        // Chrome/Edge hanya mengirim promptInstal bila aplikasi BELUM terpasang
+        // tampil setiap dibuka di browser; tidak tampil di dalam aplikasi terpasang
         function tawarkanInstal() {
-            if (diAppsScript || terpasang() || instalDitutup || bacaSesi() || sid) return;
-            if (!promptInstal && !iOS) return;
-            if (el('login-password').value) return;   // jangan menyela pengisian
-            if (iOS) {
-                el('teks-instal').textContent = 'Di Safari: tekan tombol Bagikan, lalu pilih "Tambah ke Layar Utama".';
-                el('btn-instal').classList.add('hidden');
-            }
+            if (diAppsScript || terpasang() || instalDitutup) return;
             tampilLapis('layar-instal', true);
         }
         function tutupInstal() { instalDitutup = true; tampilLapis('layar-instal', false); }
-        window.addEventListener('beforeinstallprompt', tawarkanInstal);   // bila datang belakangan
         window.addEventListener('appinstalled', () => { promptInstal = null; tutupInstal(); });
-        el('btn-abaikan').onclick = () => { tutupInstal(); layarPenuh(); };
+        el('btn-abaikan').onclick = tutupInstal;
         el('btn-instal').onclick = async () => {
             const p = promptInstal;
-            if (!p) { tutupInstal(); return; }
+            if (!p) {   // browser tidak menyediakan jendela instal (sudah terpasang, iPhone, dll.)
+                showToast(iOS ? 'Di Safari: tekan Bagikan, lalu "Tambah ke Layar Utama".'
+                    : 'Aplikasi mungkin sudah terpasang. Jika belum, pilih "Instal aplikasi" di menu browser.', 'info');
+                return;
+            }
             promptInstal = null;
             p.prompt();              // jendela instal bawaan browser
             await p.userChoice;
-            tutupInstal();           // dipasang atau dibatalkan, lanjut ke login
+            tutupInstal();
         };
 
         let izinKeluar = false;
@@ -2271,7 +2258,6 @@
             pasangPenjaga();
             if (busy > 0) return;
             if (!el('modal-overlay').classList.contains('hidden')) { if (!el('dialog-ujian')) closeModal(); return; }
-            if (!el('layar-instal').classList.contains('hidden')) { tutupInstal(); return; }
             if (sedangUjian()) { tanyaKeluar('dashboard'); return; }
             if (!el('view-admin').classList.contains('hidden')) {
                 const awal = allowedTabs()[0];
@@ -2298,9 +2284,6 @@
                 </div>
             </div>`);
         }
-        // keluar dari layar penuh saat ujian juga dianggap keluar layar
-        document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && sedangUjian()) tanyaKeluar(); });
-
         // keyboard HP: tandai saat kolom login / formulir sedang diisi
         const kolomKetik = t => t && t.matches && t.matches('#view-login input:not([type=checkbox]), #modal-box input:not([type=checkbox]):not([type=file]):not([type=radio]), #modal-box textarea');
         let jedaKetik;
@@ -2341,7 +2324,6 @@
             const kode = document.getElementById('exam-code').value.trim();
             if (!beranda.total) { showToast('Belum ada soal tersedia. Hubungi Admin.', 'error'); return; }
             if (!beranda.berjalan && !kode) { showToast('Masukkan kode ujian terlebih dahulu.', 'warning'); return; }
-            layarPenuh();
             if (beranda.berjalan) { startExam(kode); return; }
             confirmBox('Mulai ujian sekarang?', 'Timer berjalan otomatis dan ujian hanya dapat dikerjakan 1 kali.', () => startExam(kode));
         }

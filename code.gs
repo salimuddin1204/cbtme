@@ -11,7 +11,7 @@ const SEED = {
     ["id", "subtes", "soal", "A", "B", "C", "D", "E", "skor_A", "skor_B", "skor_C", "skor_D", "skor_E"]
   ],
   "Set Semester": [["Semester", "Tahun Akademik", "Aktif"]],
-  Mahasiswa: [["nama", "npm", "kelas", "matakuliah", "sks", "status", "Semester", "Tahun Akademik", "Prodi", "dosen"]],
+  Mahasiswa: [["nama", "npm", "kelas", "matakuliah", "sks", "status", "Semester", "Tahun Akademik", "akun", "Prodi"]],
   HakAkses: [
     ["role", "dashboard", "pengaturan", "bank_soal", "hasil", "info_ujian", "ujian", "lihat_nilai"],
     ["dosen", "TIDAK", "TIDAK", "TIDAK", "TIDAK", "YA", "YA", "YA"],
@@ -533,7 +533,7 @@ function mahasiswa_() {
   if (!ss_().getSheetByName('Mahasiswa')) return [];
   return tabel_('Mahasiswa').rows.map(r => ({baris: r.baris, nama: r.get('nama'), npm: r.get('npm'), kelas: r.get('kelas'),
     matakuliah: r.get('matakuliah'), prodi: r.get('Prodi'), sks: r.get('sks'), status: r.get('status') || 'AKTIF',
-    semester: r.get('Semester'), tahun: r.get('Tahun Akademik'), dosen: r.get('dosen')}));
+    semester: r.get('Semester'), tahun: r.get('Tahun Akademik'), akun: r.get('akun') || r.get('dosen')}));
 }
 // hanya data tab Mahasiswa pada semester dan tahun akademik aktif
 function mhsAktif_() {
@@ -546,7 +546,7 @@ function isiSemesterMahasiswa() {
   const a = aktif_();
   if (!a) throw new Error('Belum ada semester aktif.');
   kunci_(() => {
-    pastikanKolom_('Mahasiswa', SEED.Mahasiswa[0]);
+    siapkanKolomAkun_();
     mahasiswa_().filter(m => !m.semester && !m.tahun)
       .forEach(m => isi_('Mahasiswa', m.baris, {'Semester': a.semester, 'Tahun Akademik': a.tahun}));
   });
@@ -555,17 +555,35 @@ const kelasDari_ = (npm, daftar) => npm ? [...new Set(daftar.filter(m => m.npm =
 const rapi_ = t => String(t || '').replace(/\s+/g, ' ').trim().toLowerCase();
 const sama_ = (m, k) => m.npm === String(k.npm).trim() && rapi_(m.matakuliah) === rapi_(k.matakuliah);
 
-// pemilik data = username dosen di kolom "dosen"
-const milik_ = (m, s) => s.peran === 'admin' || rapi_(m.dosen) === rapi_(s.u);
+// pemilik data = username di kolom I "akun"
+const milik_ = (m, s) => s.peran === 'admin' || rapi_(m.akun) === rapi_(s.u);
 
-// Data lama belum punya pemilik. Isi username dosen di bawah, lalu jalankan SATU KALI dari editor.
-function isiDosenMahasiswa() {
-  const DOSEN = '';   // contoh: 'budi'
-  const x = DOSEN && akun_(DOSEN);
-  if (!x || peranDari_(x.get('username'), x.get('role')) !== 'dosen') throw new Error('Isi DOSEN dengan username akun dosen.');
+// memastikan kolom "akun" ada di kolom I; kolom lain hanya bergeser, isinya tetap
+function siapkanKolomAkun_() {
+  if (!ss_().getSheetByName('Mahasiswa')) ss_().insertSheet('Mahasiswa');
+  const s = sheet_('Mahasiswa');
+  if (s.getMaxColumns() < 10) s.insertColumnsAfter(s.getMaxColumns(), 10 - s.getMaxColumns());
+  const head = tabel_('Mahasiswa').head.map(h => h.trim().toLowerCase());
+  let j = head.indexOf('akun') + 1;
+  if (!j) {   // kolom "dosen" dari versi sebelumnya dipakai ulang
+    j = head.indexOf('dosen') + 1;
+    if (j) s.getRange(1, j).setValue('akun');
+  }
+  if (!j) {
+    if (head[8]) s.insertColumnBefore(9);
+    s.getRange(1, 9).setValue('akun');
+  } else if (j !== 9) s.moveColumns(s.getRange(1, j), j < 9 ? 10 : 9);
+  pastikanKolom_('Mahasiswa', SEED.Mahasiswa[0]);
+}
+
+// Jalankan SATU KALI dari editor. Membuat kolom I "akun", lalu mengisi data lama yang belum punya pemilik.
+function isiAkunMahasiswa() {
+  const USERNAME = '';   // username dosen pemilik data lama; kosongkan jika hanya ingin membuat kolom
+  const x = USERNAME && akun_(USERNAME);
+  if (USERNAME && (!x || peranDari_(x.get('username'), x.get('role')) !== 'dosen')) throw new Error('USERNAME harus akun dosen.');
   kunci_(() => {
-    pastikanKolom_('Mahasiswa', SEED.Mahasiswa[0]);
-    mahasiswa_().filter(m => !m.dosen).forEach(m => isi_('Mahasiswa', m.baris, {dosen: x.get('username')}));
+    siapkanKolomAkun_();
+    if (x) mahasiswa_().filter(m => !m.akun).forEach(m => isi_('Mahasiswa', m.baris, {akun: x.get('username')}));
   });
 }
 
@@ -590,15 +608,14 @@ function tulisMahasiswa_(s, f, lama) {
   d.status = d.status === 'NONAKTIF' ? 'NONAKTIF' : 'AKTIF';
   // dosen selalu menjadi pemilik datanya sendiri; Admin memilih dosennya
   if (s.peran === 'admin') {
-    const dosen = akun_(String(f.dosen || '').trim());
+    const dosen = akun_(String(f.akun || '').trim());
     if (!dosen || peranDari_(dosen.get('username'), dosen.get('role')) !== 'dosen') throw new Error('Pilih dosen pengampu.');
-    d.dosen = dosen.get('username');
-  } else d.dosen = s.u;
+    d.akun = dosen.get('username');
+  } else d.akun = s.u;
   const a = aktif_();
   if (!a) throw new Error('Belum ada semester aktif.');
   return kunci_(() => {
-    if (!ss_().getSheetByName('Mahasiswa')) ss_().insertSheet('Mahasiswa');
-    pastikanKolom_('Mahasiswa', SEED.Mahasiswa[0]);
+    siapkanKolomAkun_();
     const daftar = mhsAktif_(), x = daftar.find(m => milik_(m, s) && sama_(m, lama || d));
     if (lama && !x) throw new Error('Data tidak ditemukan. Muat ulang halaman.');
     if (daftar.some(m => sama_(m, d) && (!x || m.baris !== x.baris))) throw new Error('NPM ini sudah terdaftar pada matakuliah tersebut.');

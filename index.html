@@ -526,13 +526,20 @@
                         <p class="text-xs text-slate-500 mt-3">Semua data tersimpan di Spreadsheet dan berlaku untuk seluruh peserta.</p>
                     </div>
                     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                        <h3 class="px-5 py-4 font-bold text-navy-900">Mahasiswa Terdaftar Ujian (<span id="jml-peserta">0</span>)</h3>
+                        <h3 class="px-5 py-4 font-bold text-navy-900">Data Mahasiswa (<span id="jml-peserta">0</span>)</h3>
                         <div class="overflow-auto max-h-96"><table class="w-full text-sm text-left">
-                            <thead class="bg-slate-50 text-slate-600 text-xs uppercase"><tr><th class="px-4 py-3">No</th><th class="px-4 py-3">Nama</th><th class="px-4 py-3">NPM</th><th class="px-4 py-3">Kelas</th><th class="px-4 py-3">Matakuliah</th><th class="px-4 py-3">Status</th></tr></thead>
+                            <thead class="bg-slate-50 text-slate-600 text-xs uppercase"><tr><th class="px-4 py-3">No</th><th class="px-4 py-3">NPM</th><th class="px-4 py-3">Nama</th><th class="px-4 py-3">Kelas</th><th class="px-4 py-3">Prodi</th><th class="px-4 py-3">Matakuliah</th><th class="px-4 py-3">SKS</th><th class="px-4 py-3">Status</th><th class="dash-kol-admin px-4 py-3">Dosen</th></tr></thead>
                             <tbody id="peserta-tbody" class="divide-y divide-slate-100"></tbody>
                         </table></div>
                     </div>
-                </section>
+                    <div id="kartu-akun-mhs" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                        <h3 class="px-5 py-4 font-bold text-navy-900">Akun Mahasiswa Terdaftar (<span id="jml-akun-mhs">0</span>)</h3>
+                        <div class="overflow-auto max-h-96"><table class="w-full text-sm text-left">
+                            <thead class="bg-slate-50 text-slate-600 text-xs uppercase"><tr><th class="px-4 py-3">Username</th><th class="px-4 py-3">Nama</th><th class="px-4 py-3">NPM</th><th class="px-4 py-3">Status</th></tr></thead>
+                            <tbody id="akun-mhs-tbody" class="divide-y divide-slate-100"></tbody>
+                        </table></div>
+                    </div>
+                    </section>
 
                 <!-- Tab: Live Sesi Ujian -->
                 <section id="admin-section-live" class="hidden space-y-5 fade-in">
@@ -652,12 +659,12 @@
                 <!-- Tab: Data Mahasiswa -->
                 <section id="admin-section-students" class="hidden space-y-5 fade-in">
                     <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 grid sm:grid-cols-3 gap-3 items-end">
-                        <label class="text-xs font-semibold text-slate-700">NPM<input id="mhs-npm" inputmode="numeric" maxlength="11" list="mhs-npm-list" autocomplete="off" oninput="cariNpm()" placeholder="Ketik atau cari NPM" class="block w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm"></label>
-                        <label class="text-xs font-semibold text-slate-700">Nama<input id="mhs-nama" readonly placeholder="Terisi otomatis" class="block w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-100"></label>
+                        <label class="text-xs font-semibold text-slate-700">NPM<input id="mhs-npm" type="search" maxlength="100" list="mhs-npm-list" autocomplete="off" oninput="cariNpm()" onchange="cariNpm()" placeholder="Cari NPM atau nama mahasiswa" class="block w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm"></label>
+                        <label class="text-xs font-semibold text-slate-700">Nama<input id="mhs-nama" readonly tabindex="-1" placeholder="Terisi otomatis dari NPM" class="block w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-100"></label>
 <datalist id="mhs-npm-list"></datalist>
 <label class="text-xs font-semibold text-slate-700">Kelas<select id="mhs-kelas" class="block w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"><option value="">Pilih</option><option value="01">01</option><option value="02">02</option><option value="03">03</option></select></label>
-<label class="text-xs font-semibold text-slate-700">Prodi<select id="mhs-prodi" onchange="mkManual()" class="block w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"><option value="">Pilih</option><option value="S1 - Teknik Informatika">S1 - Teknik Informatika</option><option value="D3 Teknik Informatika">D3 Teknik Informatika</option><option value="Ilmu Komputer">Ilmu Komputer</option><option value="__lain">Ketik manual</option></select><input id="mhs-prodi-lain" maxlength="80" placeholder="Ketik nama prodi" aria-label="Nama prodi" class="hidden w-full mt-2 px-3 py-2 rounded-xl border border-slate-200 text-sm"></label>
-<label class="text-xs font-semibold text-slate-700">Matakuliah<select id="mhs-matakuliah" onchange="mkManual()" class="block w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"><option value="">Pilih</option><option value="Pengt. Aplikasi Komputer">Pengt. Aplikasi Komputer</option><option value="Keterampilan Komputer">Keterampilan Komputer</option><option value="Dasar Pemrograman">Dasar Pemrograman</option><option value="__lain">Ketik manual</option></select><input id="mhs-mk-lain" maxlength="80" placeholder="Ketik nama matakuliah" aria-label="Nama matakuliah" class="hidden w-full mt-2 px-3 py-2 rounded-xl border border-slate-200 text-sm"></label>
+<label class="text-xs font-semibold text-slate-700">Prodi<select id="mhs-prodi" onchange="mkManual()" class="block w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"><option value="">Pilih</option><option value="S1 - Teknik Informatika">S1 - Teknik Informatika</option><option value="D3 - Teknik Informatika">D3 - Teknik Informatika</option><option value="Ilmu Komputer">Ilmu Komputer</option><option value="__lain">Ketik manual</option></select><input id="mhs-prodi-lain" maxlength="80" placeholder="Ketik nama prodi" aria-label="Nama prodi" class="hidden w-full mt-2 px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"></label>
+<label class="text-xs font-semibold text-slate-700">Matakuliah<select id="mhs-matakuliah" onchange="mkManual()" class="block w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"><option value="">Pilih</option><option value="__lain">Ketik manual</option></select><input id="mhs-mk-lain" maxlength="80" placeholder="Ketik nama matakuliah" aria-label="Nama matakuliah" class="hidden w-full mt-2 px-3 py-2 rounded-xl border border-slate-200 text-sm"></label>
 <label class="text-xs font-semibold text-slate-700">SKS<select id="mhs-sks" class="block w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"><option value="">Pilih</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
 <label id="mhs-dosen-wrap" class="hidden text-xs font-semibold text-slate-700">Dosen pengampu<select id="mhs-dosen" class="block w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"></select></label>
 <label class="text-xs font-semibold text-slate-700">Status<select id="mhs-status" class="block w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm"><option>AKTIF</option><option>NONAKTIF</option></select></label>
@@ -674,7 +681,7 @@
                     </div>
                     <p id="mhs-info" class="text-xs font-semibold text-slate-500"></p>
                     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
-                        <table class="w-full text-sm text-left"><thead class="bg-slate-50 text-slate-600 text-xs border-b border-slate-200"><tr><th class="px-4 py-3">NPM</th><th class="px-4 py-3">Nama</th><th class="px-4 py-3">Kelas</th><th class="px-4 py-3">Prodi</th><th class="px-4 py-3">Matakuliah</th><th class="px-4 py-3">SKS</th><th class="px-4 py-3">Status</th><th class="mhs-kol-admin px-4 py-3">Semester</th><th class="mhs-kol-admin px-4 py-3">Dosen</th><th class="px-4 py-3">Aksi</th></tr></thead>
+                        <table class="w-full text-sm text-left"><thead class="bg-slate-50 text-slate-600 text-xs border-b border-slate-200"><tr><th class="px-4 py-3">No</th><th class="px-4 py-3">NPM</th><th class="px-4 py-3">Nama</th><th class="px-4 py-3">Kelas</th><th class="px-4 py-3">Prodi</th><th class="px-4 py-3">Matakuliah</th><th class="px-4 py-3">SKS</th><th class="px-4 py-3">Status</th><th class="mhs-kol-admin px-4 py-3">Dosen</th><th class="px-4 py-3">Aksi</th></tr></thead>
                             <tbody id="mhs-tbody" class="divide-y divide-slate-100"></tbody></table>
                     </div>
                 </section>
@@ -1525,12 +1532,17 @@
             document.getElementById('stat-total-questions').textContent = db.totalQuestions;
             document.getElementById('stat-avg-score').textContent = avgScore;
             document.getElementById('link-sheet').href = db.url;
-            document.getElementById('jml-peserta').textContent = db.peserta.length;
-            const warna = { 'Sedang ujian': 'bg-amber-100 text-amber-700', 'Selesai': 'bg-emerald-100 text-emerald-700', 'Belum mulai': 'bg-slate-100 text-slate-600' };
-            document.getElementById('peserta-tbody').innerHTML = db.peserta.map((p, i) => `<tr>
-                ${[i + 1, p.nama, p.npm || '-', p.kelas || '-', p.matakuliah || '-'].map(v => `<td class="px-4 py-3">${esc(v)}</td>`).join('')}
-                <td class="px-4 py-3"><span class="px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap ${warna[p.status]}">${p.status}</span></td></tr>`).join('')
-                || '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Belum ada mahasiswa terdaftar di tab Mahasiswa pada semester aktif.</td></tr>';
+            const admin = db.peran === 'admin', sel = v => `<td class="px-4 py-3">${esc(v || '-')}</td>`;
+            const dosen = u => ((db.daftarDosen || []).find(d => d.username.toLowerCase() === String(u).toLowerCase()) || {}).nama || u;
+            const urut = [...db.mahasiswa].sort((a, b) => ['matakuliah', 'kelas', 'npm'].reduce((h, k) => h || String(a[k]).localeCompare(String(b[k]), 'id', { numeric: true }), 0));
+            document.getElementById('jml-peserta').textContent = urut.length;
+            document.querySelectorAll('.dash-kol-admin').forEach(el => el.classList.toggle('hidden', !admin));
+            document.getElementById('peserta-tbody').innerHTML = urut.map((m, no) => `<tr>${sel(no + 1)}${MHS.map(k => sel(m[k])).join('')}${admin ? sel(dosen(m.akun)) : ''}</tr>`).join('')
+                || `<tr><td colspan="${admin ? 9 : 8}" class="px-4 py-8 text-center text-slate-400">Belum ada data mahasiswa pada semester aktif.</td></tr>`;
+            document.getElementById('kartu-akun-mhs').classList.toggle('hidden', !admin);
+            document.getElementById('jml-akun-mhs').textContent = db.akunMahasiswa.length;
+            document.getElementById('akun-mhs-tbody').innerHTML = db.akunMahasiswa.map(a => `<tr>${[a.username, a.nama, a.npm, a.aktif ? 'AKTIF' : 'NONAKTIF'].map(sel).join('')}</tr>`).join('')
+                || '<tr><td colspan="4" class="px-4 py-8 text-center text-slate-400">Belum ada akun mahasiswa.</td></tr>';
 
             const statusEl = document.getElementById('stat-exam-status');
             const toggleBtn = document.getElementById('btn-toggle-exam');
@@ -1574,7 +1586,7 @@
                 document.getElementById('live-tbody').innerHTML = d.daftar.map((p, i) => `<tr>
                     <td class="px-4 py-3 font-extrabold text-navy-900">${i + 1}</td>
                     <td class="px-4 py-3"><div class="font-bold text-navy-900">${esc(p.nama)}</div><div class="text-xs text-slate-500">NPM ${esc(p.npm || '-')}, Kelas ${esc(p.kelas || '-')}</div></td>
-                    <td class="px-4 py-3 min-w-[160px]"><div class="text-xs mb-1">${p.dijawab} / ${d.total} soal</div><div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-royal-600" style="width:${d.total ? Math.min(100, p.dijawab / d.total * 100) : 0}%"></div></div></td>
+                    <td class="px-4 py-3 min-w-[160px]"><div class="text-xs mb-1">${p.dijawab} / ${p.total} soal</div><div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-royal-600" style="width:${p.total ? Math.min(100, p.dijawab / p.total * 100) : 0}%"></div></div></td>
                     <td class="px-4 py-3 text-2xl font-extrabold text-navy-900">${p.skor}</td>
                     <td class="px-4 py-3 font-mono">${p.status === 'Mengerjakan' ? formatSeconds(Math.ceil(p.sisa / 1000)) : '-'}</td>
                     <td class="px-4 py-3"><span class="px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap ${warna[p.status]}">${p.status}</span></td></tr>`).join('')
@@ -1635,7 +1647,7 @@
                 return `
                     <tr class="hover:bg-slate-50 transition">
                         <td class="px-4 py-3 text-center font-semibold text-slate-500">${idx + 1}</td>
-                        <td class="px-4 py-3"><span class="px-2.5 py-1 rounded-full bg-blue-50 text-royal-700 text-xs font-bold">${esc(q.category)}</span></td>
+                        <td class="px-4 py-3"><span class="px-2.5 py-1 rounded-full bg-blue-50 text-royal-700 text-xs font-bold">${esc(q.category)}</span>${db.peran === 'admin' ? `<div class="text-[11px] text-slate-500 mt-1">${esc(q.akun || 'Umum')}</div>` : ''}</td>
                         <td class="px-4 py-3 text-slate-800 max-w-md"><div class="line-clamp-2">${esc(q.text)}</div></td>
                         <td class="px-4 py-3 text-center font-bold text-emerald-600">${maxScore}</td>
                         <td class="px-4 py-3 text-center">
@@ -1768,7 +1780,9 @@
 
         // Data Mahasiswa
         const MHS = ['npm', 'nama', 'kelas', 'prodi', 'matakuliah', 'sks', 'status'];
-        const PRODI = ['S1 - Teknik Informatika', 'D3 Teknik Informatika', 'Ilmu Komputer'];
+        const PRODI = ['S1 - Teknik Informatika', 'D3 - Teknik Informatika', 'Ilmu Komputer'];
+        // pilihan baku + prodi yang diketik manual di Data Mahasiswa
+        const daftarProdiData = () => [...new Set(PRODI.concat(Object.values(db.prodiNpm || {}).flatMap(v => v.split(', '))).filter(Boolean))];
         // prodi mahasiswa diambil dari Data Mahasiswa (cocokkan NPM)
         const prodiDari = npm => (db.prodiNpm || {})[npm] || '';
         let mhsLama = null;
@@ -1779,12 +1793,15 @@
             dosen.innerHTML = '<option value="">Pilih</option>' + (db.daftarDosen || []).map(d => `<option value="${esc(d.username)}">${esc(d.nama || d.username)}</option>`).join('');
             dosen.value = (m && m.akun) || '';
             MHS.forEach(k => document.getElementById('mhs-' + k).value = m ? m[k] || '' : (k === 'status' ? 'AKTIF' : ''));
-            const pr = document.getElementById('mhs-prodi'), prLama = (m && m.prodi) || '';
-            if (pr.value !== prLama) pr.value = '__lain';
-            document.getElementById('mhs-prodi-lain').value = pr.value === '__lain' ? prLama : '';
+            document.getElementById('mhs-matakuliah').innerHTML = '<option value="">Pilih</option>' +
+                kodeKategori().map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('') + '<option value="__lain">Ketik manual</option>';
+            if (m) document.getElementById('mhs-matakuliah').value = m.matakuliah;
             const mk = document.getElementById('mhs-matakuliah');
             if (m && mk.value !== m.matakuliah) { mk.value = '__lain'; document.getElementById('mhs-mk-lain').value = m.matakuliah; }
             else document.getElementById('mhs-mk-lain').value = '';
+            const pr = document.getElementById('mhs-prodi'), prLama = (m && m.prodi) || '';
+            if (prLama && !PRODI.includes(prLama)) pr.value = '__lain';
+            document.getElementById('mhs-prodi-lain').value = pr.value === '__lain' ? prLama : '';
             mkManual();
             document.getElementById('mhs-simpan').textContent = m ? 'Update' : 'Tambah mahasiswa';
         }
@@ -1793,14 +1810,18 @@
             document.getElementById('mhs-mk-lain').classList.toggle('hidden', !manual);
             document.getElementById('mhs-prodi-lain').classList.toggle('hidden', document.getElementById('mhs-prodi').value !== '__lain');
         }
+        // Cari mahasiswa (akun role mahasiswa di sheet Users) berdasarkan NPM atau nama; kolom Nama terisi otomatis dan tidak bisa diubah
         function cariNpm() {
-            const el = document.getElementById('mhs-npm');
-            el.value = el.value.replace(/\D/g, '').slice(0, 11);
-            const u = db.daftarNpm.find(x => x.npm === el.value);
-            document.getElementById('mhs-nama').value = u ? u.nama : '';
+            const el = document.getElementById('mhs-npm'), namaEl = document.getElementById('mhs-nama');
+            const daftar = db.daftarNpm || [], teks = el.value.trim(), kecil = teks.toLowerCase();
+            const cocokNama = daftar.filter(x => String(x.nama || '').toLowerCase() === kecil);
+            const pilih = daftar.find(x => `${x.npm} - ${x.nama}` === teks) || daftar.find(x => x.npm === teks) || (cocokNama.length === 1 ? cocokNama[0] : null);
+            if (pilih) el.value = pilih.npm;
+            namaEl.value = pilih ? pilih.nama : '';
+            return pilih;
         }
         function renderStudents() {
-            document.getElementById('mhs-npm-list').innerHTML = db.daftarNpm.map(u => `<option value="${esc(u.npm)}">${esc(u.nama)}</option>`).join('');
+            document.getElementById('mhs-npm-list').innerHTML = (db.daftarNpm || []).map(u => `<option value="${esc(u.npm + ' - ' + u.nama)}"></option>`).join('');
             const admin = db.peran === 'admin';
             const semua = admin ? db.mahasiswaSemua : db.mahasiswa;
             // pilihan filter; "Semester Aktif" diambil dari teks periode, mis. "Ganjil, 2026/2027"
@@ -1837,15 +1858,17 @@
                     : `<button onclick="isiForm(db.mahasiswa[${i}])" class="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-700 text-xs font-bold">Ubah</button>
                         <button onclick="hapusMhs(${i})" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold">Hapus</button>`;
             };
-            document.getElementById('mhs-tbody').innerHTML = data.map(m => `<tr>${MHS.map(k => `<td class="px-4 py-3">${esc(m[k])}</td>`).join('')}
-                    ${admin ? `<td class="px-4 py-3">${esc([m.semester, m.tahun].filter(Boolean).join(', ') || '-')}</td><td class="px-4 py-3">${esc(namaDosen(m.akun))}</td>` : ''}
+            document.getElementById('mhs-tbody').innerHTML = data.map((m, no) => `<tr><td class="px-4 py-3">${no + 1}</td>${MHS.map(k => `<td class="px-4 py-3">${esc(m[k])}</td>`).join('')}
+                    ${admin ? `<td class="px-4 py-3">${esc(namaDosen(m.akun))}</td>` : ''}
                     <td class="px-4 py-3 whitespace-nowrap">${tombol(m)}</td></tr>`).join('')
-                || `<tr><td colspan="${admin ? 10 : 8}" class="px-4 py-8 text-center text-slate-400">Belum ada data mahasiswa.</td></tr>`;
+                || `<tr><td colspan="${admin ? 10 : 9}" class="px-4 py-8 text-center text-slate-400">Belum ada data mahasiswa.</td></tr>`;
         }
         async function kirimMahasiswa() {
+            if (!cariNpm()) { showToast('Pilih mahasiswa dari hasil pencarian NPM atau nama.', 'error'); return; }
             const f = Object.fromEntries(MHS.map(k => [k, document.getElementById('mhs-' + k).value.trim()]));
             if (f.matakuliah === '__lain') f.matakuliah = document.getElementById('mhs-mk-lain').value.trim();
             if (f.prodi === '__lain') f.prodi = document.getElementById('mhs-prodi-lain').value.trim();
+            if (!f.prodi) { showToast('Pilih atau ketik nama prodi.', 'error'); return; }
             f.akun = document.getElementById('mhs-dosen').value;
             const tombol = document.getElementById('mhs-simpan');
             if (tombol.disabled) return;   // cegah klik dua kali
@@ -1891,15 +1914,13 @@
             const input = 'block w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm';
             const pilihan = (id, label, daftar, kini) => `<label class="block text-xs font-semibold">${label}<select id="${id}" class="${input}">${daftar.map(v => `<option ${v === kini ? 'selected' : ''} value="${esc(v)}">${esc(v)}</option>`).join('')}</select></label>`;
             const isian = (id, label, nilai, tipe = 'text') => `<label class="block text-xs font-semibold">${label}<input id="${id}" type="${tipe}" value="${esc(nilai || '')}" class="${input}"></label>`;
-            const daftarProdi = [...new Set(PRODI.concat(mhs.map(m => m.prodi).filter(Boolean)))];
-            const prodiKini = document.getElementById('hasil-prodi').value || lama.prodi || PRODI[0];
-            if (prodiKini && !daftarProdi.includes(prodiKini)) daftarProdi.push(prodiKini);
+            const daftarProdi = daftarProdiData();
+            const prodiKini = [document.getElementById('hasil-prodi').value, lama.prodi].find(p => daftarProdi.includes(p)) || daftarProdi[0];
             openModal(`<form id="form-dpna" class="p-6 space-y-3 max-h-[90vh] overflow-y-auto">
                 <h3 class="text-lg font-bold text-navy-900">Cetak DPNA (F4)</h3>
                 ${pilihan('dp-mk', 'Mata kuliah', daftarMk, lama.mk)}
                 ${pilihan('dp-kelas', 'Kelas', daftarKls.length ? daftarKls : ['01'], kelasKini)}
-                ${pilihan('dp-prodi', 'Prodi', daftarProdi.concat('Ketik manual'), prodiKini)}
-                <input id="dp-prodi-lain" maxlength="80" placeholder="Ketik nama prodi" aria-label="Nama prodi" class="hidden ${input}">
+                ${pilihan('dp-prodi', 'Prodi', daftarProdi.length ? daftarProdi : [''], prodiKini)}
                 ${isian('dp-dosen', 'Nama dosen', lama.dosen || document.querySelector('.js-nama').textContent)}
                 ${isian('dp-kota', 'Tempat tanda tangan', lama.kota || 'Gleegapui')}
                 ${isian('dp-tanggal', 'Tanggal ujian', new Date().toLocaleDateString('en-CA'), 'date')}
@@ -1908,13 +1929,10 @@
                     <button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-200 text-slate-700 font-bold text-sm">Batal</button>
                     <button type="submit" class="flex-1 py-2.5 rounded-xl bg-royal-600 text-white font-bold text-sm">Lihat / Cetak</button>
                 </div></form>`);
-            const cekProdi = () => document.getElementById('dp-prodi-lain').classList.toggle('hidden', document.getElementById('dp-prodi').value !== 'Ketik manual');
-            document.getElementById('dp-prodi').addEventListener('change', cekProdi);
             document.getElementById('form-dpna').addEventListener('submit', e => {
                 e.preventDefault();
                 const f = {};
                 ['mk', 'kelas', 'prodi', 'dosen', 'kota', 'tanggal', 'batas'].forEach(k => f[k] = document.getElementById('dp-' + k).value.trim());
-                if (f.prodi === 'Ketik manual') f.prodi = document.getElementById('dp-prodi-lain').value.trim();
                 try { localStorage.setItem(SIMPAN_DPNA, JSON.stringify(f)); } catch (err) {}
                 tulisDpna(f);
             });
@@ -2006,7 +2024,7 @@
             pilih.innerHTML = '<option value="">Semua kelas</option>' + semua.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('');
             pilih.value = semua.includes(kini) ? kini : '';
             const pp = document.getElementById('hasil-prodi'), ppKini = pp.value;
-            const semuaProdi = [...new Set(PRODI.concat((db.mahasiswa || []).map(m => m.prodi).filter(Boolean)))];
+            const semuaProdi = daftarProdiData();
             pp.innerHTML = '<option value="">Semua prodi</option>' + semuaProdi.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
             pp.value = semuaProdi.includes(ppKini) ? ppKini : '';
             const data = hasilTampil();
@@ -2112,9 +2130,11 @@
         }
 
         // ========== ADMINISTRASI AKUN ==========
+        const URUT_ROLE = ['admin', 'dosen', 'mahasiswa'];
         function renderAccounts() {
             const cari = document.getElementById('account-search').value.trim().toLowerCase();
-            const rows = db.accounts.map((a, i) => ({ a, i })).filter(x => (x.a.nama + ' ' + x.a.username + ' ' + x.a.npm).toLowerCase().includes(cari));
+            const rows = db.accounts.map((a, i) => ({ a, i })).filter(x => (x.a.nama + ' ' + x.a.username + ' ' + x.a.npm).toLowerCase().includes(cari))
+                .sort((x, y) => URUT_ROLE.indexOf(x.a.role) - URUT_ROLE.indexOf(y.a.role) || String(x.a.nama).localeCompare(String(y.a.nama), 'id'));
             document.getElementById('admin-accounts-tbody').innerHTML = rows.map(({ a, i }) => `
                 <tr class="hover:bg-slate-50">
                     <td class="px-4 py-3"><div class="font-bold text-navy-900">${esc(a.nama)}</div><div class="text-xs text-slate-400">@${esc(a.username)}${a.npm ? ', ' + esc(a.npm) : ''}</div></td>

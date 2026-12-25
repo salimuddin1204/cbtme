@@ -2,7 +2,18 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0b1f56">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <script>
+        // ditangkap sedini mungkin agar tombol Instal bisa memakainya
+        let promptInstal = null;
+        window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); promptInstal = e; });
+        if ('serviceWorker' in navigator && !(window.google && google.script)) navigator.serviceWorker.register('sw.js').catch(() => {});
+    </script>
     <title>Ujian Online</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -195,9 +206,58 @@
             #admin-bawah button.aktif, #mhs-nav button.aktif { color: #15803d; }
             #admin-bawah button.aktif i, #mhs-nav button.aktif i { color: #16a34a; }
         }
+
+        /* ===== Layar penuh ===== */
+        html, body { width: 100%; min-height: 100%; margin: 0; }
+        body, #view-login, #view-admin, #view-participant { min-height: 100vh; min-height: 100dvh; }
+        body { overscroll-behavior-y: contain; }
+        #participant-navbar > div, #participant-dashboard, #participant-result { max-width: none; }
+        @media (min-width: 1024px) {
+            #view-admin aside { margin: 0; border-radius: 0; top: 0; height: 100vh; height: 100dvh; overflow-y: auto; }
+        }
+        /* ===== Login ringkas di HP dan layar pendek ===== */
+        @media (max-width: 640px), (max-height: 760px) {
+            #view-login { padding: 10px; }
+            #view-login > div { max-width: 350px; }
+            #view-login > div > div { border-radius: 20px; }
+            #view-login > div > div > div { padding: 14px 16px; }
+            #view-login .logo { width: 56px; height: 56px; }
+            #view-login .mb-4 { margin-bottom: 4px; }
+            #view-login h1 { font-size: 17px; }
+            #view-login h1 ~ p { font-size: 11px; margin-top: 0; }
+            #view-login h1 + p + p, #view-login button[onclick="showRegisterModal()"] + p { display: none; }
+            #form-login { margin-top: 10px; }
+            #form-login > * + * { margin-top: 8px; }
+            #form-login label.block { margin-bottom: 3px; }
+            #form-login input:not([type=checkbox]) { padding-top: 7px; padding-bottom: 7px; height: 40px; }
+            #captcha-canvas { width: 100px; height: 38px; }
+            #form-login button[onclick="generateCaptcha()"] { height: 38px; width: 38px; }
+            #view-login button[type=submit], #view-login button[onclick="showRegisterModal()"] { padding-top: 9px; padding-bottom: 9px; }
+            #view-login .my-5 { margin: 8px 0; }
+        }
+        /* 16px mencegah HP memperbesar layar saat kolom diketuk */
+        @media (max-width: 640px) { input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px !important; } }
     </style>
 </head>
 <body class="min-h-screen text-slate-800 antialiased">
+
+    <!-- Ajakan instal, tampil saat dibuka di browser -->
+    <div id="layar-instal" role="dialog" aria-modal="true" aria-labelledby="judul-instal" class="fixed inset-0 z-[105] hidden items-center justify-center p-5" style="background:#0b1f56">
+        <div class="w-full max-w-xs bg-white rounded-3xl p-6 text-center">
+            <span class="logo w-20 h-20 mx-auto" role="img" aria-label="Logo"></span>
+            <h2 id="judul-instal" class="mt-3 text-lg font-extrabold text-navy-900">Instal Ujian Online</h2>
+            <p id="teks-instal" class="mt-1 text-sm text-slate-600">Pasang di perangkat ini agar terbuka layar penuh.</p>
+            <button type="button" id="btn-instal" class="mt-5 w-full py-3 rounded-xl bg-navy-800 text-white font-bold text-sm">Instal</button>
+            <button type="button" id="btn-abaikan" class="mt-2 w-full py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Abaikan</button>
+        </div>
+    </div>
+
+    <!-- Tampil setelah keluar bila browser tidak mengizinkan jendela ditutup otomatis -->
+    <div id="layar-selesai" class="fixed inset-0 z-[106] hidden flex-col items-center justify-center gap-4 p-6 text-center text-white" style="background:#0b1f56">
+        <p class="text-lg font-extrabold">Anda sudah keluar</p>
+        <p class="text-sm">Silakan tutup tab atau aplikasi ini.</p>
+        <button type="button" onclick="bukaLagi()" class="px-6 py-3 rounded-xl bg-white text-navy-900 font-bold text-sm">Masuk kembali</button>
+    </div>
 
     <!-- Toast Notification Container -->
     <div id="toast-container" class="fixed top-5 right-5 z-[110] flex flex-col gap-2 pointer-events-none"></div>
@@ -2150,7 +2210,85 @@
         }
         document.addEventListener('visibilitychange', () => { if (document.hidden) tanyaKeluar(); });
         window.addEventListener('blur', () => tanyaKeluar());
-        window.addEventListener('beforeunload', e => { if (sedangUjian()) { e.preventDefault(); e.returnValue = ''; } });
+        window.addEventListener('beforeunload', e => { if (sid && !izinKeluar) { e.preventDefault(); e.returnValue = ''; } });
+
+        // ========== LAYAR PENUH, INSTAL, TOMBOL KEMBALI ==========
+        const diAppsScript = !!(window.google && google.script);
+        const terpasang = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
+        const el = id => document.getElementById(id);
+        const tampilLapis = (id, ya) => { el(id).classList.toggle('hidden', !ya); el(id).classList.toggle('flex', ya); };
+
+        // browser hanya mengizinkan layar penuh sesudah ada ketukan/klik
+        function layarPenuh() {
+            const d = document.documentElement;
+            if (document.fullscreenElement || !d.requestFullscreen) return;
+            d.requestFullscreen().catch(() => {});
+        }
+        el('form-login').addEventListener('submit', layarPenuh);
+
+        function tawarkanInstal() {
+            if (diAppsScript || terpasang() || bacaSesi()) return;   // bacaSesi: hanya muat ulang halaman
+            tampilLapis('layar-instal', true);
+        }
+        el('btn-abaikan').onclick = () => { tampilLapis('layar-instal', false); layarPenuh(); };
+        el('btn-instal').onclick = async () => {
+            if (!promptInstal) {
+                el('teks-instal').textContent = /iphone|ipad|ipod/i.test(navigator.userAgent)
+                    ? 'Di Safari: tekan tombol Bagikan, lalu pilih "Tambah ke Layar Utama".'
+                    : 'Buka menu browser, lalu pilih "Instal aplikasi" atau "Tambahkan ke layar utama". Jika tidak ada, mungkin aplikasi sudah terpasang.';
+                return;
+            }
+            const p = promptInstal; promptInstal = null;
+            p.prompt();
+            const { outcome } = await p.userChoice;
+            if (outcome === 'accepted') tampilLapis('layar-instal', false);
+        };
+
+        let izinKeluar = false;
+        const pasangPenjaga = () => { if (!izinKeluar && !(history.state && history.state.penjaga)) history.pushState({ penjaga: true }, ''); };
+        // Chrome mengabaikan riwayat yang dibuat tanpa interaksi, jadi dipasang saat disentuh
+        ['pointerdown', 'keydown'].forEach(n => document.addEventListener(n, pasangPenjaga, true));
+
+        window.addEventListener('popstate', () => {
+            if (izinKeluar) return;
+            pasangPenjaga();
+            if (busy > 0) return;
+            if (!el('modal-overlay').classList.contains('hidden')) { closeModal(); return; }
+            if (!el('layar-instal').classList.contains('hidden')) { tampilLapis('layar-instal', false); return; }
+            if (sedangUjian()) { tanyaKeluar('dashboard'); return; }
+            if (!el('view-admin').classList.contains('hidden')) {
+                const awal = allowedTabs()[0];
+                if (adminTab !== awal) { switchAdminTab(awal); return; }
+            } else if (!el('view-participant').classList.contains('hidden')) {
+                const d = el('participant-dashboard');
+                if (d.classList.contains('hidden') || d.matches('.buka-info, .buka-ket')) {
+                    d.classList.remove('buka-info', 'buka-ket');
+                    renderDashboard();
+                    window.scrollTo(0, 0);
+                    return;
+                }
+            }
+            tanyaKeluarAplikasi();
+        });
+
+        function tanyaKeluarAplikasi() {
+            openModal(`<div class="p-6 text-center">
+                <i class="fa-solid fa-triangle-exclamation text-3xl text-amber-500"></i>
+                <h3 class="mt-3 text-lg font-extrabold text-navy-900">Yakin Anda keluar Aplikasi?</h3>
+                <div class="mt-5 flex gap-2">
+                    <button onclick="keluarAplikasi()" class="flex-1 py-2.5 rounded-xl bg-slate-200 text-slate-700 font-bold text-sm">Ya, keluar</button>
+                    <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">Tidak</button>
+                </div>
+            </div>`);
+        }
+        function keluarAplikasi() {
+            izinKeluar = true;
+            logout();
+            window.close();
+            history.go(-2);   // kembali ke situs sebelumnya bila ada
+            setTimeout(() => tampilLapis('layar-selesai', true), 600);
+        }
+        function bukaLagi() { izinKeluar = false; tampilLapis('layar-selesai', false); pasangPenjaga(); }
 
         function confirmStartExam() {
             const kode = document.getElementById('exam-code').value.trim();
@@ -2526,6 +2664,7 @@
         window.onload = function() {
             prefillUser();
             generateCaptcha();
+            tawarkanInstal();
             pulihkanSesi();
         };
     </script>

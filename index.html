@@ -257,6 +257,19 @@
         <button type="button" onclick="bukaLagi()" class="px-6 py-3 rounded-xl bg-white text-navy-900 font-bold text-sm">Masuk kembali</button>
     </div>
 
+    <!-- Ajakan instal: muncul di pojok kanan atas, hilang sendiri -->
+    <div id="layar-instal" role="status" class="fixed top-4 right-4 z-[105] hidden flex-col gap-2 w-64 rounded-2xl bg-white border border-slate-200 shadow-xl p-3 fade-in">
+        <div class="flex items-center gap-2">
+            <span class="logo w-9 h-9 shrink-0"></span>
+            <p id="teks-instal" class="text-xs font-semibold text-slate-700">Pasang aplikasi Ujian Online?</p>
+        </div>
+        <div id="bar-instal" class="hidden h-1.5 rounded-full bg-royal-600 animate-pulse"></div>
+        <div id="tombol-instal" class="flex justify-end gap-2 text-xs">
+            <button type="button" id="btn-abaikan" class="px-3 py-1.5 rounded-full bg-slate-100 text-slate-600 font-semibold">Abaikan</button>
+            <button type="button" id="btn-instal" class="px-4 py-1.5 rounded-full bg-navy-800 text-white font-bold">Instal</button>
+        </div>
+    </div>
+
     <!-- Toast Notification Container -->
     <div id="toast-container" class="fixed top-5 right-5 z-[110] flex flex-col gap-2 pointer-events-none"></div>
 
@@ -275,12 +288,6 @@
     <!-- 1. HALAMAN LOGIN & AUTENTIKASI             -->
     <!-- ========================================== -->
     <div id="view-login" class="min-h-screen bg-login-gradient flex items-center justify-center p-4">
-        <!-- Ajakan instal kecil, hanya di halaman login saat dibuka di browser -->
-        <div id="layar-instal" class="fixed left-1/2 -translate-x-1/2 z-40 hidden items-center gap-2 rounded-full bg-white border border-slate-200 shadow-md pl-3 pr-1 py-1 text-xs text-slate-600 whitespace-nowrap" style="bottom: calc(8px + env(safe-area-inset-bottom, 0px))">
-            <span id="teks-instal">Pasang aplikasi?</span>
-            <button type="button" id="btn-instal" class="px-3 py-1 rounded-full bg-navy-800 text-white font-bold">Instal</button>
-            <button type="button" id="btn-abaikan" class="px-2 py-1 rounded-full text-slate-500 font-semibold">Abaikan</button>
-        </div>
         <div class="w-full max-w-md">
             <!-- Kartu Login -->
             <div class="bg-white rounded-2xl shadow-2xl overflow-hidden fade-in">
@@ -2219,7 +2226,8 @@
 
         // ========== LAYAR PENUH, INSTAL, TOMBOL KEMBALI ==========
         const diAppsScript = !!(window.google && google.script);
-        const terpasang = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
+        const terpasang = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true
+            || /UjianOnlineApp/.test(navigator.userAgent) || /[?&]app=1/.test(location.search);
         const el = id => document.getElementById(id);
         const tampilLapis = (id, ya) => { el(id).classList.toggle('hidden', !ya); el(id).classList.toggle('flex', ya); };
 
@@ -2228,24 +2236,53 @@
         const iOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
         let instalDitutup = false;
         // tampil setiap dibuka di browser; tidak tampil di dalam aplikasi terpasang
-        function tawarkanInstal() {
-            if (diAppsScript || terpasang() || instalDitutup) return;
+        const LAMA_AJAKAN = 8000;   // milidetik sebelum ajakan hilang sendiri
+        let jedaInstal, sudahTerpasang = false;
+        function kartuInstal(teks, { tombol = false, proses = false, lama = 0 } = {}) {
+            clearTimeout(jedaInstal);
+            el('teks-instal').textContent = teks;
+            el('tombol-instal').classList.toggle('hidden', !tombol);
+            el('bar-instal').classList.toggle('hidden', !proses);
             tampilLapis('layar-instal', true);
+            if (lama) jedaInstal = setTimeout(tutupInstal, lama);
         }
-        function tutupInstal() { instalDitutup = true; tampilLapis('layar-instal', false); }
-        window.addEventListener('appinstalled', () => { promptInstal = null; tutupInstal(); });
+        function tutupInstal() { clearTimeout(jedaInstal); tampilLapis('layar-instal', false); }
+        function tawarkanInstal() {
+            if (diAppsScript || terpasang()) return;
+            kartuInstal('Pasang aplikasi Ujian Online?', { tombol: true, lama: LAMA_AJAKAN });
+        }
+        function selesaiPasang() {
+            sudahTerpasang = true; promptInstal = null;
+            kartuInstal('Aplikasi terpasang. Buka lewat ikon Ujian Online di desktop atau layar utama.', { lama: LAMA_AJAKAN });
+        }
+        window.addEventListener('appinstalled', selesaiPasang);
+
+        // mencari penyebab jendela instal tidak tersedia
+        async function alasanTakBisa() {
+            if (iOS) return 'Di Safari: tekan tombol Bagikan, lalu pilih "Tambah ke Layar Utama".';
+            for (const f of ['manifest.webmanifest', 'sw.js', 'icon-192.png', 'icon-512.png']) {
+                const ada = await fetch(f, { cache: 'no-store' }).then(r => r.ok).catch(() => false);
+                if (!ada) return `File ${f} belum ada di Vercel. Unggah dulu ke folder yang sama dengan index.html.`;
+            }
+            return 'Mungkin sudah terpasang (cek desktop atau layar utama). Jika belum, buka menu browser lalu pilih "Instal aplikasi".';
+        }
         el('btn-abaikan').onclick = tutupInstal;
         el('btn-instal').onclick = async () => {
+            kartuInstal('Menyiapkan pemasangan…', { proses: true });
+            // beri waktu bila browser belum siap
+            for (let i = 0; i < 12 && !promptInstal; i++) await new Promise(r => setTimeout(r, 250));
             const p = promptInstal;
-            if (!p) {   // browser tidak menyediakan jendela instal (sudah terpasang, iPhone, dll.)
-                showToast(iOS ? 'Di Safari: tekan Bagikan, lalu "Tambah ke Layar Utama".'
-                    : 'Aplikasi mungkin sudah terpasang. Jika belum, pilih "Instal aplikasi" di menu browser.', 'info');
-                return;
-            }
+            if (!p) { kartuInstal(await alasanTakBisa(), { lama: 12000 }); return; }
             promptInstal = null;
-            p.prompt();              // jendela instal bawaan browser
-            await p.userChoice;
-            tutupInstal();
+            sudahTerpasang = false;
+            try {
+                await p.prompt();                  // jendela instal bawaan browser
+                const { outcome } = await p.userChoice;
+                if (outcome !== 'accepted') { tutupInstal(); return; }
+                if (!sudahTerpasang) kartuInstal('Sedang memasang aplikasi…', { proses: true, lama: 30000 });
+            } catch (err) {
+                kartuInstal('Jendela instal gagal dibuka. Muat ulang halaman lalu tekan Instal lagi.', { lama: LAMA_AJAKAN });
+            }
         };
 
         let izinKeluar = false;

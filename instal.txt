@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instal Ujian Online</title>
+<style>
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; background: #0b1f56; font-family: system-ui, sans-serif; }
+  main { width: min(320px, calc(100% - 32px)); box-sizing: border-box; padding: 24px; border-radius: 24px; background: #fff; text-align: center; color: #0b1f56; }
+  img { width: 96px; height: 96px; }
+  h1 { font-size: 20px; margin: 8px 0 16px; }
+  .tombol { display: flex; flex-direction: column; gap: 8px; }
+  a { display: block; padding: 12px; border-radius: 999px; background: #e8edf8; color: #0b1f56; font-weight: 700; text-decoration: none; }
+  a.utama { order: -1; background: #1450d2; color: #fff; }
+  p { font-size: 13px; line-height: 1.5; color: #475569; }
+</style>
+</head>
+<body>
+<main>
+  <img src="icon-192.png" alt="">
+  <h1>Instal Ujian Online</h1>
+  <div class="tombol">
+    <a id="apk" href="UjianOnline.apk" download>Instal di HP Android (APK)</a>
+    <a id="exe" href="UjianOnline-Setup.exe" download>Instal di Windows (EXE)</a>
+    <a href="./">Buka tanpa instal</a>
+  </div>
+  <p id="petunjuk">Setelah terunduh, buka file tersebut untuk memasang.</p>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  if (/android/i.test(navigator.userAgent)) $('apk').className = 'utama';
+  if (/windows/i.test(navigator.userAgent)) $('exe').className = 'utama';
+  $('apk').onclick = () => $('petunjuk').textContent = 'Buka file APK yang terunduh, izinkan "Instal dari sumber ini", lalu tekan Instal.';
+  $('exe').onclick = () => $('petunjuk').textContent = 'Buka file EXE yang terunduh. Jika muncul peringatan Windows, pilih "Info selengkapnya" lalu "Tetap jalankan".';
+</script>
+</body>
+</html>

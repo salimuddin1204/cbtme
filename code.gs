@@ -11,7 +11,7 @@ const SEED = {
     ["id", "subtes", "soal", "A", "B", "C", "D", "E", "skor_A", "skor_B", "skor_C", "skor_D", "skor_E"]
   ],
   "Set Semester": [["Semester", "Tahun Akademik", "Aktif"]],
-  Mahasiswa: [["nama", "npm", "kelas", "matakuliah", "sks", "status", "Semester", "Tahun Akademik", "Prodi"]],
+  Mahasiswa: [["nama", "npm", "kelas", "matakuliah", "sks", "status", "Semester", "Tahun Akademik", "Prodi", "dosen"]],
   HakAkses: [
     ["role", "dashboard", "pengaturan", "bank_soal", "hasil", "info_ujian", "ujian", "lihat_nilai"],
     ["dosen", "TIDAK", "TIDAK", "TIDAK", "TIDAK", "YA", "YA", "YA"],
@@ -501,13 +501,21 @@ function dataAdmin(sid) {
     r.npm = (a && a.npm) || r.npm;
     r.kelas = r.kelas || kelasDari_(r.npm, mhs);
   });
+  // Prodi per NPM dari semua dosen, dipakai halaman hasil ujian
+  const prodiNpm = {};
+  [...new Set(mhs.map(m => m.npm))].forEach(npm =>
+    prodiNpm[npm] = [...new Set(mhs.filter(m => m.npm === npm && m.prodi).map(m => m.prodi))].join(', '));
+  // Dosen hanya menerima data mahasiswa miliknya; Admin menerima semua semester
   return {
-    mahasiswa: izin.mahasiswa ? mhs : [],
+    mahasiswa: !izin.mahasiswa ? [] : s.peran === 'admin' ? mhs : mhs.filter(m => milik_(m, s)),
+    mahasiswaSemua: s.peran === 'admin' ? mahasiswa_() : [],
+    daftarDosen: s.peran === 'admin' ? akun.filter(a => a.role === 'dosen').map(a => ({username: a.username, nama: a.nama})) : [],
+    prodiNpm,
     daftarNpm: izin.mahasiswa ? akun.filter(a => a.role === 'mahasiswa' && a.npm).map(a => ({npm: a.npm, nama: a.nama})) : [],
     peran: s.peran, saya: s.u, izin, periode: periode_(), akun: {nama: s.nama, npm: s.npm, peran: s.peran},
     settings: {name: c.nama_ujian, description: c.deskripsi, duration: Number(c.menit), code: izin.pengaturan ? c.kode : '',
       isActive: c.status === 'AKTIF', register: c.daftar === 'BUKA', categories: kategori_()},
-    participants: akun.filter(a => a.role !== 'admin').length,
+    participants: akun.filter(a => a.role === 'mahasiswa').length,
     totalQuestions: soal.length,
     avgScore: hasil.length ? Math.round(hasil.reduce((t, r) => t + r.totalScore, 0) / hasil.length) : 0,
     peserta: izin.dashboard ? peserta_(hasil) : [],
@@ -525,7 +533,7 @@ function mahasiswa_() {
   if (!ss_().getSheetByName('Mahasiswa')) return [];
   return tabel_('Mahasiswa').rows.map(r => ({baris: r.baris, nama: r.get('nama'), npm: r.get('npm'), kelas: r.get('kelas'),
     matakuliah: r.get('matakuliah'), prodi: r.get('Prodi'), sks: r.get('sks'), status: r.get('status') || 'AKTIF',
-    semester: r.get('Semester'), tahun: r.get('Tahun Akademik')}));
+    semester: r.get('Semester'), tahun: r.get('Tahun Akademik'), dosen: r.get('dosen')}));
 }
 // hanya data tab Mahasiswa pada semester dan tahun akademik aktif
 function mhsAktif_() {
@@ -547,14 +555,28 @@ const kelasDari_ = (npm, daftar) => npm ? [...new Set(daftar.filter(m => m.npm =
 const rapi_ = t => String(t || '').replace(/\s+/g, ' ').trim().toLowerCase();
 const sama_ = (m, k) => m.npm === String(k.npm).trim() && rapi_(m.matakuliah) === rapi_(k.matakuliah);
 
+// pemilik data = username dosen di kolom "dosen"
+const milik_ = (m, s) => s.peran === 'admin' || rapi_(m.dosen) === rapi_(s.u);
+
+// Data lama belum punya pemilik. Isi username dosen di bawah, lalu jalankan SATU KALI dari editor.
+function isiDosenMahasiswa() {
+  const DOSEN = '';   // contoh: 'budi'
+  const x = DOSEN && akun_(DOSEN);
+  if (!x || peranDari_(x.get('username'), x.get('role')) !== 'dosen') throw new Error('Isi DOSEN dengan username akun dosen.');
+  kunci_(() => {
+    pastikanKolom_('Mahasiswa', SEED.Mahasiswa[0]);
+    mahasiswa_().filter(m => !m.dosen).forEach(m => isi_('Mahasiswa', m.baris, {dosen: x.get('username')}));
+  });
+}
+
 // lama = {npm, matakuliah} saat mengubah data, null saat menambah
 function simpanMahasiswa(sid, f, lama) {
-  sesi_(sid, 'mahasiswa');
-  const simpanan = tulisMahasiswa_(f, lama);
+  const s = sesi_(sid, 'mahasiswa');
+  const simpanan = tulisMahasiswa_(s, f, lama);
   return Object.assign(dataAdmin(sid), {simpanan});
 }
 
-function tulisMahasiswa_(f, lama) {
+function tulisMahasiswa_(s, f, lama) {
   const d = {};
   ['nama', 'npm', 'kelas', 'matakuliah', 'prodi', 'sks', 'status'].forEach(k => d[k] = String(f[k] || '').trim().slice(0, 80));
   if (!/^\d{5,11}$/.test(d.npm)) throw new Error('NPM harus 5-11 angka.');
@@ -566,12 +588,18 @@ function tulisMahasiswa_(f, lama) {
   if (!/^[234]$/.test(d.sks)) throw new Error('SKS harus 2, 3, atau 4.');
   if (!/^0[123]$/.test(d.kelas)) throw new Error('Kelas harus 01, 02, atau 03.');
   d.status = d.status === 'NONAKTIF' ? 'NONAKTIF' : 'AKTIF';
+  // dosen selalu menjadi pemilik datanya sendiri; Admin memilih dosennya
+  if (s.peran === 'admin') {
+    const dosen = akun_(String(f.dosen || '').trim());
+    if (!dosen || peranDari_(dosen.get('username'), dosen.get('role')) !== 'dosen') throw new Error('Pilih dosen pengampu.');
+    d.dosen = dosen.get('username');
+  } else d.dosen = s.u;
   const a = aktif_();
   if (!a) throw new Error('Belum ada semester aktif.');
   return kunci_(() => {
     if (!ss_().getSheetByName('Mahasiswa')) ss_().insertSheet('Mahasiswa');
     pastikanKolom_('Mahasiswa', SEED.Mahasiswa[0]);
-    const daftar = mhsAktif_(), x = daftar.find(m => sama_(m, lama || d));
+    const daftar = mhsAktif_(), x = daftar.find(m => milik_(m, s) && sama_(m, lama || d));
     if (lama && !x) throw new Error('Data tidak ditemukan. Muat ulang halaman.');
     if (daftar.some(m => sama_(m, d) && (!x || m.baris !== x.baris))) throw new Error('NPM ini sudah terdaftar pada matakuliah tersebut.');
     if (!x) { tambah_('Mahasiswa', Object.assign({'Semester': a.semester, 'Tahun Akademik': a.tahun}, d)); return 'baru'; }
@@ -582,9 +610,9 @@ function tulisMahasiswa_(f, lama) {
 }
 
 function hapusMahasiswa(sid, kunci) {
-  sesi_(sid, 'mahasiswa');
+  const s = sesi_(sid, 'mahasiswa');
   kunci_(() => {
-    const x = mhsAktif_().find(m => sama_(m, kunci));
+    const x = mhsAktif_().find(m => milik_(m, s) && sama_(m, kunci));
     if (x) sheet_('Mahasiswa').deleteRow(x.baris);
   });
   return dataAdmin(sid);

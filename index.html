@@ -667,6 +667,7 @@
                     <div class="flex flex-wrap gap-3">
                         <select id="mhs-f-semester" onchange="renderStudents()" aria-label="Semester" class="hidden px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"></select>
                         <select id="mhs-f-tahun" onchange="renderStudents()" aria-label="Tahun Akademik" class="hidden px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"></select>
+                        <select id="mhs-f-dosen" onchange="renderStudents()" aria-label="Dosen" class="hidden px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"></select>
                         <select id="mhs-f-mk" onchange="renderStudents()" aria-label="Mata Kuliah" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"></select>
                         <select id="mhs-f-kelas" onchange="renderStudents()" aria-label="Kelas" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"></select>
                         <input id="mhs-cari" type="search" oninput="renderStudents()" placeholder="Cari nama, NPM, kelas, prodi, matakuliah" class="w-full sm:w-80 px-3 py-2 rounded-xl border border-slate-200 text-sm">
@@ -1776,7 +1777,7 @@
             const admin = db.peran === 'admin', dosen = document.getElementById('mhs-dosen');
             document.getElementById('mhs-dosen-wrap').classList.toggle('hidden', !admin);
             dosen.innerHTML = '<option value="">Pilih</option>' + (db.daftarDosen || []).map(d => `<option value="${esc(d.username)}">${esc(d.nama || d.username)}</option>`).join('');
-            dosen.value = (m && m.dosen) || '';
+            dosen.value = (m && m.akun) || '';
             MHS.forEach(k => document.getElementById('mhs-' + k).value = m ? m[k] || '' : (k === 'status' ? 'AKTIF' : ''));
             const pr = document.getElementById('mhs-prodi'), prLama = (m && m.prodi) || '';
             if (pr.value !== prLama) pr.value = '__lain';
@@ -1811,7 +1812,7 @@
                 el.value = nilai.includes(kini) ? kini : '';
                 return el.value;
             };
-            ['mhs-f-semester', 'mhs-f-tahun'].forEach(id => document.getElementById(id).classList.toggle('hidden', !admin));
+            ['mhs-f-semester', 'mhs-f-tahun', 'mhs-f-dosen'].forEach(id => document.getElementById(id).classList.toggle('hidden', !admin));
             document.querySelectorAll('.mhs-kol-admin').forEach(el => el.classList.toggle('hidden', !admin));
             const sem = admin ? isiPilihan('mhs-f-semester', 'Semua semester', semua.map(m => m.semester), semAktif) : '';
             const th = admin ? isiPilihan('mhs-f-tahun', 'Semua tahun akademik', semua.map(m => m.tahun), thAktif) : '';
@@ -1820,7 +1821,12 @@
             const cari = document.getElementById('mhs-cari').value.trim().toLowerCase();
             const teks = (a, b) => String(a || '').localeCompare(String(b || ''), 'id', { numeric: true });
             const namaDosen = u => ((db.daftarDosen || []).find(d => d.username.toLowerCase() === String(u).toLowerCase()) || {}).nama || u || '-';
-            const data = semua.filter(m => (!sem || m.semester === sem) && (!th || m.tahun === th) && (!mk || m.matakuliah === mk) && (!kelas || m.kelas === kelas)
+            // daftar dosen untuk Admin: tampil nama, nilainya username
+            const pd = document.getElementById('mhs-f-dosen'), pdKini = pd.value;
+            pd.innerHTML = '<option value="">Semua dosen</option>' + (db.daftarDosen || []).map(d => `<option value="${esc(d.username)}">${esc(d.nama || d.username)}</option>`).join('');
+            pd.value = (db.daftarDosen || []).some(d => d.username === pdKini) ? pdKini : '';
+            const akun = admin ? pd.value.toLowerCase() : '';
+            const data = semua.filter(m => (!akun || String(m.akun).toLowerCase() === akun) && (!sem || m.semester === sem) && (!th || m.tahun === th) && (!mk || m.matakuliah === mk) && (!kelas || m.kelas === kelas)
                     && MHS.map(k => m[k]).join(' ').toLowerCase().includes(cari))
                 .sort((a, b) => teks(b.tahun, a.tahun) || teks(a.semester, b.semester) || teks(a.matakuliah, b.matakuliah) || teks(a.kelas, b.kelas) || teks(a.npm, b.npm));
             document.getElementById('mhs-info').textContent = (admin ? '' : 'Semester aktif: ' + (db.periode || 'belum ada') + '. ') + data.length + ' data ditampilkan.';
@@ -1832,7 +1838,7 @@
                         <button onclick="hapusMhs(${i})" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold">Hapus</button>`;
             };
             document.getElementById('mhs-tbody').innerHTML = data.map(m => `<tr>${MHS.map(k => `<td class="px-4 py-3">${esc(m[k])}</td>`).join('')}
-                    ${admin ? `<td class="px-4 py-3">${esc([m.semester, m.tahun].filter(Boolean).join(', ') || '-')}</td><td class="px-4 py-3">${esc(namaDosen(m.dosen))}</td>` : ''}
+                    ${admin ? `<td class="px-4 py-3">${esc([m.semester, m.tahun].filter(Boolean).join(', ') || '-')}</td><td class="px-4 py-3">${esc(namaDosen(m.akun))}</td>` : ''}
                     <td class="px-4 py-3 whitespace-nowrap">${tombol(m)}</td></tr>`).join('')
                 || `<tr><td colspan="${admin ? 10 : 8}" class="px-4 py-8 text-center text-slate-400">Belum ada data mahasiswa.</td></tr>`;
         }
@@ -1840,7 +1846,7 @@
             const f = Object.fromEntries(MHS.map(k => [k, document.getElementById('mhs-' + k).value.trim()]));
             if (f.matakuliah === '__lain') f.matakuliah = document.getElementById('mhs-mk-lain').value.trim();
             if (f.prodi === '__lain') f.prodi = document.getElementById('mhs-prodi-lain').value.trim();
-            f.dosen = document.getElementById('mhs-dosen').value;
+            f.akun = document.getElementById('mhs-dosen').value;
             const tombol = document.getElementById('mhs-simpan');
             if (tombol.disabled) return;   // cegah klik dua kali
             tombol.disabled = true;

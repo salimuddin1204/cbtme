@@ -11,7 +11,7 @@ const SEED = {
     ["id", "subtes", "soal", "A", "B", "C", "D", "E", "skor_A", "skor_B", "skor_C", "skor_D", "skor_E"]
   ],
   "Set Semester": [["Semester", "Tahun Akademik", "Aktif"]],
-  Mahasiswa: [["nama", "npm", "kelas", "matakuliah", "sks", "status", "Semester", "Tahun Akademik"]],
+  Mahasiswa: [["nama", "npm", "kelas", "matakuliah", "sks", "status", "Semester", "Tahun Akademik", "Prodi"]],
   HakAkses: [
     ["role", "dashboard", "pengaturan", "bank_soal", "hasil", "info_ujian", "ujian", "lihat_nilai"],
     ["dosen", "TIDAK", "TIDAK", "TIDAK", "TIDAK", "YA", "YA", "YA"],
@@ -524,7 +524,7 @@ function dataAdmin(sid) {
 function mahasiswa_() {
   if (!ss_().getSheetByName('Mahasiswa')) return [];
   return tabel_('Mahasiswa').rows.map(r => ({baris: r.baris, nama: r.get('nama'), npm: r.get('npm'), kelas: r.get('kelas'),
-    matakuliah: r.get('matakuliah'), sks: r.get('sks'), status: r.get('status') || 'AKTIF',
+    matakuliah: r.get('matakuliah'), prodi: r.get('Prodi'), sks: r.get('sks'), status: r.get('status') || 'AKTIF',
     semester: r.get('Semester'), tahun: r.get('Tahun Akademik')}));
 }
 // hanya data tab Mahasiswa pada semester dan tahun akademik aktif
@@ -556,7 +556,7 @@ function simpanMahasiswa(sid, f, lama) {
 
 function tulisMahasiswa_(f, lama) {
   const d = {};
-  ['nama', 'npm', 'kelas', 'matakuliah', 'sks', 'status'].forEach(k => d[k] = String(f[k] || '').trim().slice(0, 80));
+  ['nama', 'npm', 'kelas', 'matakuliah', 'prodi', 'sks', 'status'].forEach(k => d[k] = String(f[k] || '').trim().slice(0, 80));
   if (!/^\d{5,11}$/.test(d.npm)) throw new Error('NPM harus 5-11 angka.');
   // nama selalu diambil dari sheet Users
   const akun = tabel_('Users').rows.find(r => r.get('nidn/npm') === d.npm && peranDari_(r.get('username'), r.get('role')) === 'mahasiswa');

@@ -474,7 +474,7 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                         <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex items-center justify-between">
                             <div>
-                                <p class="text-xs font-semibold text-slate-500 uppercase">Total Peserta</p>
+                                <p class="text-xs font-semibold text-slate-500 uppercase">Total Mahasiswa</p>
                                 <h3 id="stat-total-users" class="text-3xl font-extrabold text-navy-900 mt-1">0</h3>
                             </div>
                             <div class="w-12 h-12 rounded-xl bg-blue-50 text-royal-600 flex items-center justify-center text-xl">
@@ -659,13 +659,21 @@
 <label class="text-xs font-semibold text-slate-700">Prodi<select id="mhs-prodi" onchange="mkManual()" class="block w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"><option value="">Pilih</option><option value="S1 - Teknik Informatika">S1 - Teknik Informatika</option><option value="D3 Teknik Informatika">D3 Teknik Informatika</option><option value="Ilmu Komputer">Ilmu Komputer</option><option value="__lain">Ketik manual</option></select><input id="mhs-prodi-lain" maxlength="80" placeholder="Ketik nama prodi" aria-label="Nama prodi" class="hidden w-full mt-2 px-3 py-2 rounded-xl border border-slate-200 text-sm"></label>
 <label class="text-xs font-semibold text-slate-700">Matakuliah<select id="mhs-matakuliah" onchange="mkManual()" class="block w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"><option value="">Pilih</option><option value="Pengt. Aplikasi Komputer">Pengt. Aplikasi Komputer</option><option value="Keterampilan Komputer">Keterampilan Komputer</option><option value="Dasar Pemrograman">Dasar Pemrograman</option><option value="__lain">Ketik manual</option></select><input id="mhs-mk-lain" maxlength="80" placeholder="Ketik nama matakuliah" aria-label="Nama matakuliah" class="hidden w-full mt-2 px-3 py-2 rounded-xl border border-slate-200 text-sm"></label>
 <label class="text-xs font-semibold text-slate-700">SKS<select id="mhs-sks" class="block w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"><option value="">Pilih</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
+<label id="mhs-dosen-wrap" class="hidden text-xs font-semibold text-slate-700">Dosen pengampu<select id="mhs-dosen" class="block w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"></select></label>
 <label class="text-xs font-semibold text-slate-700">Status<select id="mhs-status" class="block w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm"><option>AKTIF</option><option>NONAKTIF</option></select></label>
                         <button onclick="kirimMahasiswa()" id="mhs-simpan" class="px-4 py-2.5 rounded-xl bg-royal-600 text-white font-bold text-sm">Tambah mahasiswa</button>
                         <button onclick="isiForm()" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Kosongkan form</button>
                     </div>
-                    <input id="mhs-cari" type="search" oninput="renderStudents()" placeholder="Cari nama, NPM, kelas, prodi, matakuliah" class="w-full sm:w-80 px-3 py-2 rounded-xl border border-slate-200 text-sm">
+                    <div class="flex flex-wrap gap-3">
+                        <select id="mhs-f-semester" onchange="renderStudents()" aria-label="Semester" class="hidden px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"></select>
+                        <select id="mhs-f-tahun" onchange="renderStudents()" aria-label="Tahun Akademik" class="hidden px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"></select>
+                        <select id="mhs-f-mk" onchange="renderStudents()" aria-label="Mata Kuliah" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"></select>
+                        <select id="mhs-f-kelas" onchange="renderStudents()" aria-label="Kelas" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"></select>
+                        <input id="mhs-cari" type="search" oninput="renderStudents()" placeholder="Cari nama, NPM, kelas, prodi, matakuliah" class="w-full sm:w-80 px-3 py-2 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                    <p id="mhs-info" class="text-xs font-semibold text-slate-500"></p>
                     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
-                        <table class="w-full text-sm text-left"><thead class="bg-slate-50 text-slate-600 text-xs border-b border-slate-200"><tr><th class="px-4 py-3">NPM</th><th class="px-4 py-3">Nama</th><th class="px-4 py-3">Kelas</th><th class="px-4 py-3">Prodi</th><th class="px-4 py-3">Matakuliah</th><th class="px-4 py-3">SKS</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Aksi</th></tr></thead>
+                        <table class="w-full text-sm text-left"><thead class="bg-slate-50 text-slate-600 text-xs border-b border-slate-200"><tr><th class="px-4 py-3">NPM</th><th class="px-4 py-3">Nama</th><th class="px-4 py-3">Kelas</th><th class="px-4 py-3">Prodi</th><th class="px-4 py-3">Matakuliah</th><th class="px-4 py-3">SKS</th><th class="px-4 py-3">Status</th><th class="mhs-kol-admin px-4 py-3">Semester</th><th class="mhs-kol-admin px-4 py-3">Dosen</th><th class="px-4 py-3">Aksi</th></tr></thead>
                             <tbody id="mhs-tbody" class="divide-y divide-slate-100"></tbody></table>
                     </div>
                 </section>
@@ -1761,10 +1769,14 @@
         const MHS = ['npm', 'nama', 'kelas', 'prodi', 'matakuliah', 'sks', 'status'];
         const PRODI = ['S1 - Teknik Informatika', 'D3 Teknik Informatika', 'Ilmu Komputer'];
         // prodi mahasiswa diambil dari Data Mahasiswa (cocokkan NPM)
-        const prodiDari = npm => [...new Set((db.mahasiswa || []).filter(m => m.npm === npm && m.prodi).map(m => m.prodi))].join(', ');
+        const prodiDari = npm => (db.prodiNpm || {})[npm] || '';
         let mhsLama = null;
         function isiForm(m) {
             mhsLama = m ? { npm: m.npm, matakuliah: m.matakuliah } : null;
+            const admin = db.peran === 'admin', dosen = document.getElementById('mhs-dosen');
+            document.getElementById('mhs-dosen-wrap').classList.toggle('hidden', !admin);
+            dosen.innerHTML = '<option value="">Pilih</option>' + (db.daftarDosen || []).map(d => `<option value="${esc(d.username)}">${esc(d.nama || d.username)}</option>`).join('');
+            dosen.value = (m && m.dosen) || '';
             MHS.forEach(k => document.getElementById('mhs-' + k).value = m ? m[k] || '' : (k === 'status' ? 'AKTIF' : ''));
             const pr = document.getElementById('mhs-prodi'), prLama = (m && m.prodi) || '';
             if (pr.value !== prLama) pr.value = '__lain';
@@ -1788,19 +1800,47 @@
         }
         function renderStudents() {
             document.getElementById('mhs-npm-list').innerHTML = db.daftarNpm.map(u => `<option value="${esc(u.npm)}">${esc(u.nama)}</option>`).join('');
+            const admin = db.peran === 'admin';
+            const semua = admin ? db.mahasiswaSemua : db.mahasiswa;
+            // pilihan filter; "Semester Aktif" diambil dari teks periode, mis. "Ganjil, 2026/2027"
+            const [semAktif, thAktif] = (db.periode || '').split(', ');
+            const isiPilihan = (id, label, daftar, awal) => {
+                const el = document.getElementById(id), kini = el.options.length ? el.value : awal || '';
+                const nilai = [...new Set(daftar.concat(awal || []).filter(Boolean))].sort();
+                el.innerHTML = `<option value="">${label}</option>` + nilai.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+                el.value = nilai.includes(kini) ? kini : '';
+                return el.value;
+            };
+            ['mhs-f-semester', 'mhs-f-tahun'].forEach(id => document.getElementById(id).classList.toggle('hidden', !admin));
+            document.querySelectorAll('.mhs-kol-admin').forEach(el => el.classList.toggle('hidden', !admin));
+            const sem = admin ? isiPilihan('mhs-f-semester', 'Semua semester', semua.map(m => m.semester), semAktif) : '';
+            const th = admin ? isiPilihan('mhs-f-tahun', 'Semua tahun akademik', semua.map(m => m.tahun), thAktif) : '';
+            const mk = isiPilihan('mhs-f-mk', 'Semua mata kuliah', semua.map(m => m.matakuliah));
+            const kelas = isiPilihan('mhs-f-kelas', 'Semua kelas', semua.map(m => m.kelas));
             const cari = document.getElementById('mhs-cari').value.trim().toLowerCase();
-            document.getElementById('mhs-tbody').innerHTML = db.mahasiswa.map((m, i) => ({ m, i }))
-                .filter(x => MHS.map(k => x.m[k]).join(' ').toLowerCase().includes(cari))
-                .map(({ m, i }) => `<tr>${MHS.map(k => `<td class="px-4 py-3">${esc(m[k])}</td>`).join('')}
-                    <td class="px-4 py-3 whitespace-nowrap">
-                        <button onclick="isiForm(db.mahasiswa[${i}])" class="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-700 text-xs font-bold">Ubah</button>
-                        <button onclick="hapusMhs(${i})" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold">Hapus</button>
-                    </td></tr>`).join('') || '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">Belum ada data mahasiswa.</td></tr>';
+            const teks = (a, b) => String(a || '').localeCompare(String(b || ''), 'id', { numeric: true });
+            const namaDosen = u => ((db.daftarDosen || []).find(d => d.username.toLowerCase() === String(u).toLowerCase()) || {}).nama || u || '-';
+            const data = semua.filter(m => (!sem || m.semester === sem) && (!th || m.tahun === th) && (!mk || m.matakuliah === mk) && (!kelas || m.kelas === kelas)
+                    && MHS.map(k => m[k]).join(' ').toLowerCase().includes(cari))
+                .sort((a, b) => teks(b.tahun, a.tahun) || teks(a.semester, b.semester) || teks(a.matakuliah, b.matakuliah) || teks(a.kelas, b.kelas) || teks(a.npm, b.npm));
+            document.getElementById('mhs-info').textContent = (admin ? '' : 'Semester aktif: ' + (db.periode || 'belum ada') + '. ') + data.length + ' data ditampilkan.';
+            // Ubah dan Hapus hanya untuk data semester aktif
+            const tombol = m => {
+                const i = db.mahasiswa.findIndex(x => x.baris === m.baris);
+                return i < 0 ? '<span class="text-xs text-slate-400">Arsip</span>'
+                    : `<button onclick="isiForm(db.mahasiswa[${i}])" class="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-700 text-xs font-bold">Ubah</button>
+                        <button onclick="hapusMhs(${i})" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold">Hapus</button>`;
+            };
+            document.getElementById('mhs-tbody').innerHTML = data.map(m => `<tr>${MHS.map(k => `<td class="px-4 py-3">${esc(m[k])}</td>`).join('')}
+                    ${admin ? `<td class="px-4 py-3">${esc([m.semester, m.tahun].filter(Boolean).join(', ') || '-')}</td><td class="px-4 py-3">${esc(namaDosen(m.dosen))}</td>` : ''}
+                    <td class="px-4 py-3 whitespace-nowrap">${tombol(m)}</td></tr>`).join('')
+                || `<tr><td colspan="${admin ? 10 : 8}" class="px-4 py-8 text-center text-slate-400">Belum ada data mahasiswa.</td></tr>`;
         }
         async function kirimMahasiswa() {
             const f = Object.fromEntries(MHS.map(k => [k, document.getElementById('mhs-' + k).value.trim()]));
             if (f.matakuliah === '__lain') f.matakuliah = document.getElementById('mhs-mk-lain').value.trim();
             if (f.prodi === '__lain') f.prodi = document.getElementById('mhs-prodi-lain').value.trim();
+            f.dosen = document.getElementById('mhs-dosen').value;
             const tombol = document.getElementById('mhs-simpan');
             if (tombol.disabled) return;   // cegah klik dua kali
             tombol.disabled = true;

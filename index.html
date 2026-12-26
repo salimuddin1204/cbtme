@@ -246,15 +246,7 @@
         body.mengetik #layar-instal { display: none; }
         body.mengetik #modal-overlay { align-items: flex-start; overflow-y: auto; }
         body.mengetik #modal-overlay #modal-box { margin-bottom: 60vh; flex-shrink: 0; }
-        @media (max-width: 639px) {
-            #baris-statistik { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-            #baris-statistik > div { padding: 10px 4px; justify-content: center; text-align: center; min-width: 0; }
-            #baris-statistik > div > div:last-child:not(:first-child) { display: none; }
-            #baris-statistik p { font-size: 9px; line-height: 1.2; min-height: 22px; }
-            #baris-statistik h3 { font-size: 16px; line-height: 24px; margin-top: 2px; }
-            #stat-exam-status { font-size: 11px !important; }
-        }
-        </style>
+    </style>
 </head>
 <body class="min-h-screen text-slate-800 antialiased">
 
@@ -422,9 +414,6 @@
                 <button onclick="switchAdminTab('questions')" id="admin-tab-questions" class="admin-nav-btn flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition whitespace-nowrap">
                     <i class="fa-solid fa-book-open w-5 text-center"></i> Bank Soal
                 </button>
-                <button onclick="switchAdminTab('matakuliah')" id="admin-tab-matakuliah" class="admin-nav-btn flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition whitespace-nowrap">
-                    <i class="fa-solid fa-book w-5 text-center"></i> Matakuliah
-                </button>
                 <button onclick="switchAdminTab('students')" id="admin-tab-students" class="admin-nav-btn flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition whitespace-nowrap">
                     <i class="fa-solid fa-user-graduate w-5 text-center"></i> Data Mahasiswa
                 </button>
@@ -482,7 +471,7 @@
                         <h2 class="font-extrabold text-navy-900 mb-3">Layanan Lainnya</h2>
                         <div id="admin-menu" class="grid grid-cols-4 gap-y-4 gap-x-2"></div>
                     </div>
-                    <div id="baris-statistik" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                         <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex items-center justify-between">
                             <div>
                                 <p class="text-xs font-semibold text-slate-500 uppercase">Total Mahasiswa</p>
@@ -574,11 +563,6 @@
 
                 <!-- Tab: Pengaturan Ujian -->
                 <section id="admin-section-settings" class="hidden space-y-6 fade-in">
-                    <div class="bg-white rounded-2xl border border-slate-200 overflow-auto">
-                        <div class="flex items-center justify-between gap-3 p-4"><h3 class="font-bold text-navy-900">Matakuliah yang dibuka</h3>
-                        <button onclick="pilihMkUjian()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold">Pilih matakuliah</button></div>
-                        <div id="set-mk-buka"></div>
-                    </div>
                     <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 max-w-3xl">
                         <h3 class="text-base font-bold text-navy-900 mb-5 flex items-center gap-2">
                             <i class="fa-solid fa-gear text-royal-600"></i> Konfigurasi Utama Ujian
@@ -673,16 +657,6 @@
                 </section>
 
                 <!-- Tab: Data Mahasiswa -->
-                <section id="admin-section-matakuliah" class="hidden space-y-5 fade-in">
-                    <div class="bg-white rounded-2xl p-5 border border-slate-200 grid sm:grid-cols-4 gap-3">
-                        <input id="mk-nama" placeholder="Matakuliah" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
-                        <select id="mk-sks" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"><option value="2">2 SKS</option><option value="3">3 SKS</option><option value="4">4 SKS</option></select>
-                        <input id="mk-prodi" placeholder="Prodi" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
-                        <div class="flex gap-2"><button id="mk-simpan" onclick="kirimMk()" class="flex-1 py-2 rounded-xl bg-royal-600 text-white font-bold text-sm">Tambah</button>
-                        <button onclick="isiMk()" class="px-3 py-2 rounded-xl bg-slate-100 text-sm font-bold">Batal</button></div>
-                    </div>
-                    <div id="mk-tabel" class="bg-white rounded-2xl border border-slate-200 overflow-auto"></div>
-                </section>
                 <section id="admin-section-students" class="hidden space-y-5 fade-in">
                     <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 grid sm:grid-cols-3 gap-3 items-end">
                         <label class="text-xs font-semibold text-slate-700">NPM<input id="mhs-npm" type="search" maxlength="100" list="mhs-npm-list" autocomplete="off" oninput="cariNpm()" onchange="cariNpm()" placeholder="Cari NPM atau nama mahasiswa" class="block w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm"></label>
@@ -846,12 +820,10 @@
                         <div id="dash-exam-closed-alert" class="hidden w-full p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold text-center">
                             <i class="fa-solid fa-lock mr-1"></i> Ujian sedang ditutup oleh Administrator.
                         </div>
-                        <select id="exam-mk" aria-label="Matakuliah ujian" class="w-full px-4 py-2.5 rounded-xl border-2 border-slate-200 text-sm"></select>
                         <input id="exam-code" type="text" placeholder="Kode ujian dari pengawas" autocomplete="off" class="w-full px-4 py-2.5 rounded-xl border-2 border-slate-200 text-sm text-center font-bold uppercase">
                         <button id="btn-start-exam" onclick="confirmStartExam()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition active:scale-[0.98]">
                             <i class="fa-solid fa-play"></i> Mulai Ujian Sekarang
                         </button>
-                        <button id="btn-data-saya" onclick="isiDataSaya()" class="w-full py-2.5 rounded-xl border-2 border-royal-600 text-royal-700 font-bold text-sm"><i class="fa-solid fa-user-pen mr-1"></i> Isi Data Mahasiswa</button>
                         <button id="btn-view-last-result" onclick="showResultPage()" class="hidden w-full py-2.5 rounded-xl bg-royal-600 hover:bg-royal-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition">
                             <i class="fa-solid fa-chart-column"></i> Lihat Hasil Ujian Saya
                         </button>
@@ -869,7 +841,7 @@
                             <li class="flex items-start gap-3"><i class="fa-solid fa-wifi text-royal-600 w-4 mt-1"></i><span>Gunakan koneksi internet yang stabil. Jangan refresh atau tutup browser.</span></li>
                             <li class="flex items-start gap-3"><i class="fa-solid fa-clock text-royal-600 w-4 mt-1"></i><span>Waktu berjalan sejak ujian dimulai, termasuk saat halaman tertutup.</span></li>
                             <li class="flex items-start gap-3"><i class="fa-solid fa-floppy-disk text-royal-600 w-4 mt-1"></i><span>Jawaban tersimpan otomatis.</span></li>
-                            <li class="flex items-start gap-3"><i class="fa-solid fa-lock text-royal-600 w-4 mt-1"></i><span>Setiap matakuliah hanya dapat dikerjakan 1 kali.</span></li>
+                            <li class="flex items-start gap-3"><i class="fa-solid fa-lock text-royal-600 w-4 mt-1"></i><span>Ujian hanya dapat dikerjakan 1 kali.</span></li>
                             <li class="flex items-start gap-3"><i class="fa-solid fa-user-check text-royal-600 w-4 mt-1"></i><span>Kerjakan sendiri dengan jujur dan ikuti arahan pengawas.</span></li>
                             </ul>
                         </div>
@@ -1470,12 +1442,12 @@
             switchAdminTab(allowedTabs().includes(adminTab) ? adminTab : allowedTabs()[0]);
         }
 
-        const TAB_IZIN = { dashboard: 'dashboard', settings: 'pengaturan', questions: 'bank_soal', matakuliah: 'matakuliah', students: 'mahasiswa', results: 'hasil', live: 'hasil', semester: 'semester', accounts: 'akun' };
+        const TAB_IZIN = { dashboard: 'dashboard', settings: 'pengaturan', questions: 'bank_soal', students: 'mahasiswa', results: 'hasil', live: 'hasil', semester: 'semester', accounts: 'akun' };
         const ROLE_NAMA = { admin: 'Administrator', dosen: 'Dosen', mahasiswa: 'Mahasiswa' };
         const allowedTabs = () => Object.keys(TAB_IZIN).filter(t => db.izin[TAB_IZIN[t]]);
         function applyMenu() {
             Object.keys(TAB_IZIN).forEach(t => document.getElementById('admin-tab-' + t).style.display = db.izin[TAB_IZIN[t]] ? '' : 'none');
-            const ikon = { settings: ['fa-sliders', 'Pengaturan'], questions: ['fa-book-open', 'Bank Soal'], matakuliah: ['fa-book', 'Matakuliah'], students: ['fa-user-graduate', 'Mahasiswa'],
+            const ikon = { settings: ['fa-sliders', 'Pengaturan'], questions: ['fa-book-open', 'Bank Soal'], students: ['fa-user-graduate', 'Mahasiswa'],
                 results: ['fa-users', 'Hasil'], live: ['fa-tower-broadcast', 'Live Ujian'], semester: ['fa-calendar-days', 'Semester'], accounts: ['fa-user-gear', 'Akun'] };
             const petak = (i, l, f) => `<button class="petak" onclick="${f}"><i class="fa-solid ${i}"></i>${l}</button>`;
             document.getElementById('admin-menu').innerHTML = allowedTabs().filter(t => ikon[t]).map(t => petak(ikon[t][0], ikon[t][1], `switchAdminTab('${t}')`)).join('') +
@@ -1501,7 +1473,6 @@
                 dashboard: 'Dashboard Ringkasan',
                 settings: 'Pengaturan Ujian',
                 questions: 'Manajemen Bank Soal',
-                matakuliah: 'Matakuliah',
                 students: 'Data Mahasiswa',
                 results: 'Data Peserta & Hasil Ujian',
                 live: 'Live Sesi Ujian',
@@ -1523,8 +1494,7 @@
             });
             updateAdminHeaderStatus();
             if (tab === 'dashboard') renderAdminDashboard();
-            if (tab === 'settings') { renderAdminSettings(); document.getElementById('set-mk-buka').innerHTML = tabelMk(db.matakuliah.filter(m => m.dibuka), 'Belum ada matakuliah yang dibuka.'); }
-            if (tab === 'matakuliah') { isiMk(); renderMk(); }
+            if (tab === 'settings') renderAdminSettings();
             if (tab === 'live') mulaiLive(); else hentiLive();
             clearInterval(hasilTimer);
             if (tab === 'results') { muatHasil(false); hasilTimer = setInterval(() => muatHasil(false), 10000); }
@@ -1590,75 +1560,10 @@
         }
 
         async function toggleExamActive() {
-            if (!db.settings.isActive) { pilihMkUjian(); return; }
-            db = await call('ubahStatus', sid, false);
+            db = await call('ubahStatus', sid, !db.settings.isActive);
             updateAdminHeaderStatus();
             renderAdminDashboard();
-            showToast('Ujian berhasil ditutup!', 'info');
-        }
-
-        function pilihMkUjian() {
-            if (!db.matakuliah.length) { showToast('Isi dulu menu Matakuliah.', 'warning'); switchAdminTab('matakuliah'); return; }
-            openModal(`<h3 class="font-bold text-lg mb-3">Matakuliah yang dibuka untuk ujian</h3>
-                <div class="max-h-72 overflow-auto space-y-2">${db.matakuliah.map((m, i) => `<label class="flex gap-3 items-start p-3 rounded-xl border border-slate-200 text-sm">
-                    <input type="checkbox" class="pilih-mk mt-1" value="${i}" ${m.dibuka ? 'checked' : ''}>
-                    <span><b>${esc(m.nama)}</b><br>${esc(m.sks)} SKS, ${esc(m.prodi)}</span></label>`).join('')}</div>
-                <div class="flex gap-2 mt-4"><button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 font-bold text-sm">Batal</button>
-                <button onclick="bukaUjian()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">Buka akses ujian</button></div>`);
-        }
-
-        async function bukaUjian() {
-            const pilih = [...document.querySelectorAll('.pilih-mk:checked')].map(c => db.matakuliah[c.value]);
-            if (!pilih.length) { showToast('Pilih minimal satu matakuliah.', 'warning'); return; }
-            db = await call('ubahStatus', sid, true, pilih);
-            closeModal();
-            switchAdminTab(adminTab);
-            showToast('Akses ujian dibuka.', 'info');
-        }
-
-        const tabelMk = (daftar, kosong, aksi) => `<table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs"><tr><th class="px-4 py-3">Matakuliah</th><th class="px-4 py-3">SKS</th><th class="px-4 py-3">Prodi</th>${aksi ? '<th class="px-4 py-3">Aksi</th>' : ''}</tr></thead><tbody class="divide-y divide-slate-100">${
-            daftar.map((m, i) => `<tr><td class="px-4 py-3">${esc(m.nama)}</td><td class="px-4 py-3">${esc(m.sks)}</td><td class="px-4 py-3">${esc(m.prodi)}</td>${aksi ? `<td class="px-4 py-3 whitespace-nowrap">${aksi(i)}</td>` : ''}</tr>`).join('')
-            || `<tr><td colspan="4" class="px-4 py-6 text-center text-slate-400">${kosong}</td></tr>`}</tbody></table>`;
-        let mkLama = null;
-        function renderMk() {
-            document.getElementById('mk-tabel').innerHTML = tabelMk(db.matakuliah, 'Belum ada matakuliah.', i =>
-                `<button onclick="isiMk(${i})" class="text-royal-700 font-bold mr-3">Edit</button><button onclick="hapusMk(${i})" class="text-rose-600 font-bold">Hapus</button>`);
-        }
-        function isiMk(i) {
-            const m = db.matakuliah[i];
-            mkLama = m || null;
-            ['nama', 'sks', 'prodi'].forEach(k => document.getElementById('mk-' + k).value = m ? m[k] : k === 'sks' ? '2' : '');
-            document.getElementById('mk-simpan').textContent = m ? 'Update' : 'Tambah';
-        }
-        async function kirimMk() {
-            const f = {};
-            ['nama', 'sks', 'prodi'].forEach(k => f[k] = document.getElementById('mk-' + k).value.trim());
-            db = await call('simpanMatakuliah', sid, f, mkLama);
-            isiMk(); renderMk();
-            showToast('Matakuliah tersimpan.', 'info');
-        }
-        function hapusMk(i) {
-            const m = db.matakuliah[i];
-            confirmBox('Hapus matakuliah?', esc(m.nama), async () => { db = await call('hapusMatakuliah', sid, m); isiMk(); renderMk(); });
-        }
-
-        function isiDataSaya() {
-            if (!beranda.mkBuka.length) { showToast('Belum ada matakuliah yang dibuka.', 'warning'); return; }
-            const s = 'block w-full mt-1 mb-3 px-3 py-2 rounded-xl border border-slate-200 text-sm';
-            openModal(`<h3 class="font-bold text-lg mb-3">Isi Data Mahasiswa</h3>
-                <p class="text-sm mb-3">${esc(beranda.akun.nama)}, NPM ${esc(beranda.akun.npm || 'belum diisi')}</p>
-                <label class="text-xs font-semibold">Matakuliah<select id="ds-mk" class="${s}">${beranda.mkBuka.map((m, i) => `<option value="${i}">${esc(m.nama)} (${esc(m.sks)} SKS, ${esc(m.prodi)})</option>`).join('')}</select></label>
-                <label class="text-xs font-semibold">Kelas<select id="ds-kelas" class="${s}"><option>01</option><option>02</option><option>03</option></select></label>
-                <label class="text-xs font-semibold">Dosen pengampu<select id="ds-dosen" class="${s}">${beranda.dosen.map(d => `<option value="${esc(d.username)}">${esc(d.nama)}</option>`).join('')}</select></label>
-                <div class="flex gap-2"><button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 font-bold text-sm">Batal</button>
-                <button onclick="kirimDataSaya()" class="flex-1 py-2.5 rounded-xl bg-royal-600 text-white font-bold text-sm">Simpan</button></div>`);
-        }
-        async function kirimDataSaya() {
-            const m = beranda.mkBuka[document.getElementById('ds-mk').value], v = id => document.getElementById(id).value;
-            beranda = await call('simpanDataSaya', sid, { nama: m.nama, prodi: m.prodi, kelas: v('ds-kelas'), akun: v('ds-dosen') });
-            closeModal();
-            renderDashboard();
-            showToast('Data mahasiswa tersimpan.', 'info');
+            showToast(db.settings.isActive ? 'Ujian berhasil dibuka!' : 'Ujian berhasil ditutup!', 'info');
         }
 
         // ========== LIVE SESI UJIAN (diperbarui tiap 5 detik) ==========
@@ -2051,7 +1956,7 @@
             const terdaftar = adaProdi ? sekelas.filter(m => !m.prodi || sama(m.prodi, f.prodi)) : sekelas;
             if (!adaProdi && sekelas.some(m => m.prodi)) { showToast('Tidak ada mahasiswa prodi ini pada mata kuliah dan kelas tersebut.', 'warning'); return; }
             const data = (terdaftar.length
-                ? terdaftar.map(m => ({ npm: m.npm, nama: m.nama, r: db.results.find(r => r.npm === m.npm && r.categoryScores[f.mk] !== undefined) }))
+                ? terdaftar.map(m => ({ npm: m.npm, nama: m.nama, r: db.results.find(r => r.npm === m.npm) }))
                 : hasilKelas.map(r => ({ npm: r.npm, nama: r.name, r })))
                 .sort((a, b) => String(a.npm).localeCompare(String(b.npm), 'id', { numeric: true }));
             if (!data.length) { showToast('Tidak ada mahasiswa pada mata kuliah dan kelas ini.', 'warning'); return; }
@@ -2177,7 +2082,7 @@
 
         async function lihatDetail(i) {
             const r = db.results[i];
-            const hasil = await call('detailHasil', sid, r.username, r.matakuliah), d = hasil.daftar;
+            const hasil = await call('detailHasil', sid, r.username), d = hasil.daftar;
             const opsi = (huruf, teks) => huruf ? esc(huruf + '. ' + teks) : (hasil.rekam ? 'Tidak dijawab' : 'Tidak terekam');
             const benar = d.filter(s => s.skor > 0).length, kosong = d.filter(s => !s.jawab).length;
             const kotak = [['Total skor', r.totalScore], ['Jumlah soal', d.length], ['Mendapat skor', hasil.rekam ? benar : '-'], ['Tidak dijawab', hasil.rekam ? kosong : '-']];
@@ -2205,7 +2110,7 @@
         function resetUserResult(i) {
             const r = db.results[i];
             confirmBox('Reset hasil ujian?', `Hasil ${r.name} akan dihapus dan peserta dapat ujian ulang.`, async () => {
-                db = await call('resetHasil', sid, r.username, r.matakuliah);
+                db = await call('resetHasil', sid, r.username);
                 renderAdminResults();
                 showToast('Hasil ujian peserta berhasil direset.', 'info');
             });
@@ -2329,14 +2234,7 @@
             st.textContent = b.aktif ? 'Ujian aktif' : 'Ujian ditutup';
             st.className = 'lencana ' + (b.aktif ? 'bg-emerald-400 text-slate-900' : 'bg-rose-500 text-white');
             document.getElementById('dash-exam-done').classList.toggle('hidden', !b.selesai);
-            const sisaMk = b.daftarMk.filter(m => !m.selesai);
-            const canStart = b.izin.ujian && (b.berjalan || (b.aktif && sisaMk.length > 0));
-            const pilihan = document.getElementById('exam-mk');
-            pilihan.innerHTML = b.berjalan ? `<option>${esc(b.mkBerjalan || 'Ujian berjalan')}</option>`
-                : sisaMk.map(m => `<option value="${esc(m.nama)}">${esc(m.nama)} (${esc(m.sks)} SKS, ${esc(m.prodi)}), ${m.soal} soal</option>`).join('');
-            pilihan.disabled = !!b.berjalan;
-            pilihan.classList.toggle('hidden', !canStart);
-            document.getElementById('btn-data-saya').classList.toggle('hidden', b.akun.peran !== 'mahasiswa' || !b.aktif || b.berjalan);
+            const canStart = b.izin.ujian && !b.selesai && (b.aktif || b.berjalan);
             document.getElementById('btn-start-exam').classList.toggle('hidden', !canStart);
             document.getElementById('exam-code').classList.toggle('hidden', !canStart || b.berjalan);
             document.getElementById('dash-exam-closed-alert').classList.toggle('hidden', b.aktif || b.berjalan || b.selesai);
@@ -2352,7 +2250,7 @@
         function renderSelesai() {
             const k = beranda.kerja, el = document.getElementById('done-isi');
             if (!k) { el.innerHTML = ''; return; }
-            const total = k.total || beranda.total, n = k.dijawab === '' ? '-' : Number(k.dijawab);
+            const total = beranda.total, n = k.dijawab === '' ? '-' : Number(k.dijawab);
             const kotak = [['Jumlah soal', total, 'bg-slate-100'], ['Dijawab', n, 'bg-emerald-100'],
                 ['Tidak dijawab', n === '-' ? '-' : Math.max(0, total - n), 'bg-rose-100']];
             const lewat = k.kosong.split(',');
@@ -2553,11 +2451,10 @@
 
         function confirmStartExam() {
             const kode = document.getElementById('exam-code').value.trim();
-            const mk = document.getElementById('exam-mk').value;
-            if (!beranda.berjalan && !(beranda.daftarMk.find(m => m.nama === mk) || {}).soal) { showToast('Belum ada soal tersedia. Hubungi Admin.', 'error'); return; }
+            if (!beranda.total) { showToast('Belum ada soal tersedia. Hubungi Admin.', 'error'); return; }
             if (!beranda.berjalan && !kode) { showToast('Masukkan kode ujian terlebih dahulu.', 'warning'); return; }
             if (beranda.berjalan) { startExam(kode); return; }
-            confirmBox('Mulai ujian sekarang?', 'Timer berjalan otomatis dan ujian hanya dapat dikerjakan 1 kali.', () => startExam(kode, mk));
+            confirmBox('Mulai ujian sekarang?', 'Timer berjalan otomatis dan ujian hanya dapat dikerjakan 1 kali.', () => startExam(kode));
         }
 
         function formatSeconds(sec) {
@@ -2567,8 +2464,8 @@
             return [h, m, s].map(v => String(v).padStart(2, '0')).join(':');
         }
 
-        async function startExam(kode, mk) {
-            const d = await call('mulai', sid, kode, mk);
+        async function startExam(kode) {
+            const d = await call('mulai', sid, kode);
             examState = { currentIndex: 0, answers: d.jawab || {}, soal: d.soal, deadline: Date.now() + d.sisa, finishing: false };
             showSub('participant-exam');
             document.getElementById('active-exam-name').textContent = d.nama;

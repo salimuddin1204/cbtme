@@ -43,7 +43,7 @@ function doGet() {
 // Dipanggil oleh halaman di Vercel. Hanya fungsi dalam daftar ini yang boleh dijalankan.
 function doPost(e) {
   const API = {login, pulihkan, keluar, daftar, profil, simpanFoto, beranda, mulai, simpan, selesai, dataAdmin,
-    simpanMahasiswa, hapusMahasiswa, aturSemester, simpanAkun, hapusAkun, simpanPengaturan, kodeBaru, dataLive,
+    simpanMahasiswa, hapusMahasiswa, simpanMatakuliah, hapusMatakuliah, simpanDataSaya, aturSemester, simpanAkun, hapusAkun, simpanPengaturan, kodeBaru, dataLive,
     ubahStatus, simpanSoal, imporSoal, hapusSoal, dataHasil, detailHasil, resetHasil};
   let hasil;
   try {
@@ -191,10 +191,10 @@ function peranDari_(username, role) {
 }
 
 function izin_(peran) {
-  if (peran === 'admin') return {dashboard: true, pengaturan: true, bank_soal: true, hasil: true, akun: true, semester: true, mahasiswa: true,
+  if (peran === 'admin') return {dashboard: true, pengaturan: true, bank_soal: true, hasil: true, akun: true, semester: true, mahasiswa: true, matakuliah: true,
     info_ujian: false, ujian: false, lihat_nilai: false, kelola: true};
   // dosen = admin, tanpa Administrasi Akun dan Set Semester
-  if (peran === 'dosen') return {dashboard: true, pengaturan: true, bank_soal: true, hasil: true, akun: false, mahasiswa: true,
+  if (peran === 'dosen') return {dashboard: true, pengaturan: true, bank_soal: true, hasil: true, akun: false, mahasiswa: true, matakuliah: true,
     info_ujian: false, ujian: false, lihat_nilai: false, kelola: true};
   const tab = ss_().getSheetByName('HakAkses');
   const baris = tab && tabel_('HakAkses').rows.find(r => r.get('role').toLowerCase() === peran);
@@ -264,9 +264,9 @@ const soalMilik_ = (soal, s) => s.peran === 'admin' ? soal : soal.filter(q => ra
 
 // Soal ujian seorang mahasiswa: matakuliahnya di Data Mahasiswa, diunggah dosen pengampunya.
 // Soal tanpa pemilik atau milik Admin berlaku untuk semua dosen.
-function soalPeserta_(npm) {
+function soalPeserta_(npm, mk) {
   if (!npm) return [];
-  const data = mhsAktif_().filter(m => m.npm === npm && m.status.toUpperCase() !== 'NONAKTIF');
+  const data = mhsAktif_().filter(m => m.npm === npm && m.status.toUpperCase() !== 'NONAKTIF' && (!mk || rapi_(m.matakuliah) === rapi_(mk)));
   const admin = tabel_('Users').rows.filter(r => peranDari_(r.get('username'), r.get('role')) === 'admin')
     .map(r => rapi_(r.get('username'))).concat('', 'admin');
   return soal_().filter(q => data.some(m => rapi_(m.matakuliah) === rapi_(q.category) &&
@@ -446,15 +446,74 @@ function simpanFoto(sid, foto) {
   return profil(sid);
 }
 
+/* ---------- matakuliah (tab Matakuliah; kolom "Dibuka" = dibuka untuk ujian) ---------- */
+const prodi_ = t => String(t || '').trim().replace(/^D3 Teknik/i, 'D3 - Teknik');
+function mk_() {
+  if (!ss_().getSheetByName('Matakuliah')) return [];
+  return tabel_('Matakuliah').rows.filter(r => r.get('Matakuliah')).map(r => ({baris: r.baris, nama: r.get('Matakuliah'),
+    sks: r.get('SKS'), prodi: prodi_(r.get('Prodi')), dibuka: r.get('Dibuka').toUpperCase() === 'YA'}));
+}
+const samaMk_ = (a, b) => rapi_(a.nama) === rapi_(b.nama) && rapi_(a.prodi) === rapi_(b.prodi);
+function siapkanMk_() {
+  if (!ss_().getSheetByName('Matakuliah')) ss_().insertSheet('Matakuliah');
+  pastikanKolom_('Matakuliah', ['Matakuliah', 'SKS', 'Prodi', 'Dibuka']);
+}
+// matakuliah mahasiswa ini yang sedang dibuka
+function mkPeserta_(npm) {
+  const buka = mk_().filter(m => m.dibuka);
+  return mhsAktif_().filter(m => m.npm === npm && m.status.toUpperCase() !== 'NONAKTIF' &&
+    buka.some(o => rapi_(o.nama) === rapi_(m.matakuliah) && (!o.prodi || !m.prodi || rapi_(o.prodi) === rapi_(m.prodi))));
+}
+const sudahUjian_ = (r, mk) => String(r.matakuliah).split(',').some(x => rapi_(x) === rapi_(mk));
+
+// lama = {nama, prodi} saat mengubah, null saat menambah
+function simpanMatakuliah(sid, f, lama) {
+  sesi_(sid, 'matakuliah');
+  const d = {nama: String(f.nama || '').trim().slice(0, 80), sks: String(f.sks || ''),
+    prodi: prodi_(f.prodi).replace(/[,\s]+/g, ' ').trim().slice(0, 80)};
+  if (!d.nama || /,/.test(d.nama) || !d.prodi) throw new Error('Matakuliah (tanpa koma) dan Prodi wajib diisi.');
+  if (!/^[234]$/.test(d.sks)) throw new Error('SKS harus 2, 3, atau 4.');
+  kunci_(() => {
+    siapkanMk_();
+    const semua = mk_(), x = lama && semua.find(m => samaMk_(m, lama));
+    if (lama && !x) throw new Error('Data tidak ditemukan. Muat ulang halaman.');
+    if (semua.some(m => samaMk_(m, d) && (!x || m.baris !== x.baris))) throw new Error('Matakuliah ini sudah ada pada prodi tersebut.');
+    const isi = {Matakuliah: d.nama, SKS: d.sks, Prodi: d.prodi};
+    if (x) isi_('Matakuliah', x.baris, isi); else tambah_('Matakuliah', isi);
+  });
+  return dataAdmin(sid);
+}
+function hapusMatakuliah(sid, kunci) {
+  sesi_(sid, 'matakuliah');
+  kunci_(() => { const x = mk_().find(m => samaMk_(m, kunci)); if (x) sheet_('Matakuliah').deleteRow(x.baris); });
+  return dataAdmin(sid);
+}
+// mahasiswa mengisi datanya sendiri ke tab Mahasiswa
+function simpanDataSaya(sid, f) {
+  const s = sesi_(sid, 'ujian');
+  if (s.peran !== 'mahasiswa') throw new Error('Khusus akun mahasiswa.');
+  const mk = mk_().find(m => m.dibuka && samaMk_(m, f));
+  if (!mk) throw new Error('Matakuliah tidak sedang dibuka.');
+  tulisMahasiswa_({peran: 'admin', u: s.u}, {npm: s.npm, kelas: f.kelas, akun: f.akun,
+    matakuliah: mk.nama, prodi: mk.prodi, sks: mk.sks, status: 'AKTIF'}, null);
+  return beranda(sid);
+}
+
 /* ---------- peserta ---------- */
 function beranda(sid) {
   const s = sesi_(sid), c = cfg_(), izin = s.izin;
   if (!izin.ujian && !izin.info_ujian) throw new Error('Role Anda tidak memiliki akses ke halaman ujian.');
-  const hasil = hasilAktif_().find(r => r.username === s.u) || null;
+  const hasil = hasilAktif_().filter(r => r.username === s.u).pop() || null;
   const st = JSON.parse(props_().getProperty('u_' + s.u) || 'null');
   const soal = soalUjian_(st, s.npm);
+  const saya = hasilAktif_().filter(r => r.username === s.u), mhs = s.peran === 'mahasiswa';
+  const daftarMk = mhs && s.npm ? mkPeserta_(s.npm).map(m => ({nama: m.matakuliah, sks: m.sks, prodi: m.prodi,
+    soal: soalPeserta_(s.npm, m.matakuliah).length, selesai: saya.some(r => sudahUjian_(r, m.matakuliah))})) : [];
   return {
-    izin,
+    izin, daftarMk, mkBerjalan: st && st.mk || '',
+    mkBuka: mk_().filter(m => m.dibuka),
+    dosen: !mhs ? [] : tabel_('Users').rows.filter(r => peranDari_(r.get('username'), r.get('role')) === 'dosen' && !nonaktif_(r))
+      .map(r => ({username: r.get('username'), nama: r.get('nama')})),
     dijawab: st ? Object.keys(st.jawab).length : hasil ? hasil.dijawab : '',
     sisa: st ? Math.max(0, st.akhir - Date.now()) : 0,
     dataSaya: s.peran === 'mahasiswa' && s.npm ? mhsAktif_().filter(m => m.npm === s.npm) : [],
@@ -466,27 +525,28 @@ function beranda(sid) {
       const jumlah = soal.filter(q => q.category === k.kode).length;
       return {kode: k.kode, nama: k.nama, jumlah, minimal: Math.ceil(jumlah * 5 * k.ambang / k.acuan)};
     }),
-    selesai: !!hasil,
+    selesai: daftarMk.length ? daftarMk.every(m => m.selesai) : false,
     // ringkasan pengerjaan, tanpa skor, sehingga selalu boleh dilihat peserta
-    kerja: hasil ? {dijawab: hasil.dijawab, kosong: hasil.kosong, mulai: hasil.startTime, selesai: hasil.endTime, durasi: hasil.duration} : null,
+    kerja: hasil ? {matakuliah: hasil.matakuliah, total: Object.values(hasil.hitung).reduce((t, h) => t + h.jumlah, 0), dijawab: hasil.dijawab, kosong: hasil.kosong, mulai: hasil.startTime, selesai: hasil.endTime, durasi: hasil.duration} : null,
     hasil, // mahasiswa selalu melihat skornya sendiri
     berjalan: !!props_().getProperty('u_' + s.u)
   };
 }
 
-function mulai(sid, kode) {
+function mulai(sid, kode, mk) {
   const s = sesi_(sid, 'ujian'), c = cfg_();
   return kunci_(() => {
     let st = JSON.parse(props_().getProperty('u_' + s.u) || 'null');
     if (!st) {
       const a = aktif_();
       if (!a) throw new Error('Belum ada semester aktif. Hubungi Admin.');
-      if (hasilAktif_().some(r => r.username === s.u)) throw new Error('Anda sudah mengikuti ujian semester ini.');
+      if (!mkPeserta_(s.npm).some(m => rapi_(m.matakuliah) === rapi_(mk))) throw new Error('Matakuliah belum dibuka atau Anda belum terdaftar.');
+      if (hasilAktif_().some(r => r.username === s.u && sudahUjian_(r, mk))) throw new Error('Anda sudah mengikuti ujian matakuliah ini.');
       if (c.status !== 'AKTIF') throw new Error('Ujian sedang ditutup.');
       if (String(kode).trim().toUpperCase() !== c.kode.toUpperCase()) throw new Error('Kode ujian salah.');
-      const ids = soalPeserta_(s.npm).map(q => q.id);
+      const ids = soalPeserta_(s.npm, mk).map(q => q.id);
       if (!ids.length) throw new Error('Belum ada soal untuk Anda. Pastikan Anda sudah terdaftar di Data Mahasiswa dan dosen pengampu sudah mengunggah soal.');
-      st = {mulai: Date.now(), akhir: Date.now() + Number(c.menit) * 60000, jawab: {}, ids, semester: a.semester, tahun: a.tahun};
+      st = {mulai: Date.now(), akhir: Date.now() + Number(c.menit) * 60000, jawab: {}, ids, mk, semester: a.semester, tahun: a.tahun};
       props_().setProperty('u_' + s.u, JSON.stringify(st));
     }
     // skor opsi (kunci jawaban) tidak dikirim ke browser
@@ -558,6 +618,7 @@ function dataAdmin(sid) {
     prodiNpm[npm] = [...new Set(mhsSaya.filter(m => m.npm === npm && m.prodi).map(m => m.prodi))].join(', '));
   // Dosen hanya menerima data miliknya; Admin menerima semuanya
   return {
+    matakuliah: izin.matakuliah ? mk_() : [],
     mahasiswa: izin.mahasiswa ? mhsSaya : [],
     mahasiswaSemua: admin ? mahasiswa_() : [],
     daftarDosen: admin ? akun.filter(a => a.role === 'dosen').map(a => ({username: a.username, nama: a.nama})) : [],
@@ -829,9 +890,17 @@ function dataLive(sid) {
   return {daftar: sedang.concat(selesai).sort((a, b) => b.skor - a.skor || b.dijawab - a.dijawab)};
 }
 
-function ubahStatus(sid, aktif) {
+function ubahStatus(sid, aktif, pilih) {
   sesi_(sid, 'pengaturan');
-  kunci_(() => atur_('status', aktif ? 'AKTIF' : 'TUTUP'));
+  kunci_(() => {
+    if (aktif) {
+      siapkanMk_();
+      const semua = mk_(), buka = semua.filter(m => (pilih || []).some(p => samaMk_(m, p)));
+      if (!buka.length) throw new Error('Pilih minimal satu matakuliah.');
+      semua.forEach(m => isi_('Matakuliah', m.baris, {Dibuka: buka.indexOf(m) >= 0 ? 'YA' : ''}));
+    }
+    atur_('status', aktif ? 'AKTIF' : 'TUTUP');
+  });
   return dataAdmin(sid);
 }
 
@@ -933,11 +1002,11 @@ function dataHasil(sid) {
 }
 
 // rincian soal, jawaban, kunci, dan skor milik satu mahasiswa
-function detailHasil(sid, username) {
+function detailHasil(sid, username, mk0) {
   const s = sesi_(sid, 'hasil');
   if (!hasilUntuk_(s).some(r => r.username === username)) return {rekam: false, daftar: []};
   const mk = s.peran === 'admin' ? null : mkDiampu_(s, akun_(username) ? akun_(username).get('nidn/npm') : '', mhsAktif_());
-  const baris = barisHasil_(username).pop(), soal = soal_();
+  const semua = barisHasil_(username), baris = semua.filter(r => r.get('matakuliah') === mk0).pop() || semua.pop(), soal = soal_();
   if (!baris) return {rekam: false, daftar: []};
   const teks = (q, huruf) => !q || !huruf ? '' : huruf.split(',').map(h => q.options[HURUF.indexOf(h)].text).join(' / ');
   const rekam = !!baris.get('jawaban');
@@ -953,22 +1022,16 @@ function detailHasil(sid, username) {
   })};
 }
 
-function resetHasil(sid, username) {
+function resetHasil(sid, username, mk) {
   const s = sesi_(sid, 'hasil');
-  if (s.peran !== 'admin') {
-    const punya = hasilUntuk_(s).find(r => r.username === username);
-    if (!punya) throw new Error('Peserta ini bukan mahasiswa Anda.');
-    // satu hasil bisa memuat matakuliah dosen lain, yang tidak boleh ikut terhapus
-    const semua = hasilAktif_().find(r => r.username === username);
-    if (Object.keys(semua.categoryScores).some(k => !(k in punya.categoryScores)))
-      throw new Error('Hasil ini juga memuat matakuliah dosen lain. Minta Administrator untuk mereset.');
-  }
+  if (s.peran !== 'admin' && !hasilUntuk_(s).some(r => r.username === username && r.matakuliah === mk))
+    throw new Error('Peserta ini bukan mahasiswa Anda.');
   kunci_(() => {
-    const a = aktif_();
-    if (!a) throw new Error('Belum ada semester aktif.');
-    barisHasil_(username).reverse()
+    if (!aktif_()) throw new Error('Belum ada semester aktif.');
+    barisHasil_(username).filter(r => r.get('matakuliah') === mk).reverse()
       .forEach(r => sheet_('Hasil').deleteRow(r.baris));
-    props_().deleteProperty('u_' + username);
+    const st = JSON.parse(props_().getProperty('u_' + username) || 'null');
+    if (st && st.mk === mk) props_().deleteProperty('u_' + username);
   });
   return dataAdmin(sid);
 }

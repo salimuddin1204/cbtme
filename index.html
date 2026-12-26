@@ -246,7 +246,41 @@
         body.mengetik #layar-instal { display: none; }
         body.mengetik #modal-overlay { align-items: flex-start; overflow-y: auto; }
         body.mengetik #modal-overlay #modal-box { margin-bottom: 60vh; flex-shrink: 0; }
-    </style>
+        @media (max-width: 639px) {
+            #baris-statistik { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+            #baris-statistik > div { padding: 10px 4px; justify-content: center; text-align: center; min-width: 0; }
+            #baris-statistik > div > div:last-child:not(:first-child) { display: none; }
+            #baris-statistik p { font-size: 9px; line-height: 1.2; min-height: 22px; }
+            #baris-statistik h3 { font-size: 16px; line-height: 24px; margin-top: 2px; }
+            #stat-exam-status { font-size: 11px !important; }
+        }
+        
+        .km { display: flex; align-items: center; gap: 12px; padding: 18px 20px; color: #fff; text-align: left;
+            background: linear-gradient(135deg, #0b1f56, #1450d2); border-bottom: 3px solid #e3101c; }
+        .km-ikon { width: 42px; height: 42px; flex: none; border-radius: 12px; background: rgba(255,255,255,.14); display: grid; place-items: center; font-size: 18px; }
+        .km h3 { font-size: 17px; font-weight: 800; line-height: 1.3; }
+        .km p { font-size: 12px; color: #cfdcff; }
+        .km button { width: 32px; height: 32px; flex: none; border-radius: 50%; }
+        .km button:hover { background: rgba(255,255,255,.16); }
+        .bm { padding: 18px 20px; text-align: left; }
+        .isian > span { display: block; margin-bottom: 5px; font-size: 12px; font-weight: 600; color: #475569; }
+        .isian > div { position: relative; }
+        .isian i { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); font-size: 13px; color: #1450d2; pointer-events: none; }
+        .isian input, .isian select { width: 100%; min-width: 0; height: 44px; padding: 0 10px 0 38px; border: 1.5px solid #cbd5e1; border-radius: 11px; background: #fff; font-size: 14px; color: #0f172a; }
+        .isian input[readonly] { background: #f1f5f9; border-color: #e2e8f0; color: #475569; cursor: default; outline: none; text-overflow: ellipsis; }
+        .isian select:focus { outline: 3px solid #bfd3ff; border-color: #1450d2; }
+        .kartu-mk { display: flex; align-items: center; gap: 12px; padding: 13px 14px; border: 1.5px solid #e2e8f0; border-radius: 13px; cursor: pointer; }
+        .kartu-mk:has(input:checked) { border-color: #1450d2; background: #eef4ff; }
+        .kartu-mk input { width: 18px; height: 18px; flex: none; accent-color: #1450d2; }
+        .kartu-mk b { display: block; font-size: 14px; color: #0b1f56; }
+        .kartu-mk small { display: block; font-size: 12px; color: #64748b; }
+        .kartu-mk .sks { flex: none; padding: 3px 9px; border-radius: 99px; background: #fff; border: 1px solid #cbd5e1; font-size: 11px; font-weight: 700; color: #475569; }
+        .kk { display: flex; gap: 10px; padding: 14px 20px 18px; border-top: 1px solid #e2e8f0; }
+        .kk button { height: 44px; border-radius: 11px; font-size: 14px; font-weight: 700; }
+        .kk-batal { flex: 1; background: #f1f5f9; color: #334155; }
+        .kk-utama { flex: 2; background: #1450d2; color: #fff; }
+        .kk-utama:hover { background: #0f3fa8; }
+        </style>
 </head>
 <body class="min-h-screen text-slate-800 antialiased">
 
@@ -414,6 +448,9 @@
                 <button onclick="switchAdminTab('questions')" id="admin-tab-questions" class="admin-nav-btn flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition whitespace-nowrap">
                     <i class="fa-solid fa-book-open w-5 text-center"></i> Bank Soal
                 </button>
+                <button onclick="switchAdminTab('matakuliah')" id="admin-tab-matakuliah" class="admin-nav-btn flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition whitespace-nowrap">
+                    <i class="fa-solid fa-book w-5 text-center"></i> Matakuliah
+                </button>
                 <button onclick="switchAdminTab('students')" id="admin-tab-students" class="admin-nav-btn flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition whitespace-nowrap">
                     <i class="fa-solid fa-user-graduate w-5 text-center"></i> Data Mahasiswa
                 </button>
@@ -471,7 +508,7 @@
                         <h2 class="font-extrabold text-navy-900 mb-3">Layanan Lainnya</h2>
                         <div id="admin-menu" class="grid grid-cols-4 gap-y-4 gap-x-2"></div>
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                    <div id="baris-statistik" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                         <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex items-center justify-between">
                             <div>
                                 <p class="text-xs font-semibold text-slate-500 uppercase">Total Mahasiswa</p>
@@ -569,6 +606,13 @@
                         </h3>
                         <form id="form-settings" class="space-y-4">
                             <div>
+                                <span class="block text-xs font-semibold text-slate-700 mb-1.5">Matakuliah yang dibuka</span>
+                                <details id="set-mk" class="rounded-xl border border-slate-200 text-sm">
+                                    <summary class="px-4 py-2.5 cursor-pointer flex items-center justify-between gap-2"><span id="set-mk-teks"></span><i class="fa-solid fa-chevron-down text-slate-400"></i></summary>
+                                    <div id="set-mk-daftar" onchange="teksMk()" class="max-h-56 overflow-auto border-t border-slate-200 divide-y divide-slate-100"></div>
+                                </details>
+                            </div>
+                            <div>
                                 <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nama Ujian</label>
                                 <input id="set-name" type="text" required class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-royal-500 focus:outline-none">
                             </div>
@@ -657,6 +701,17 @@
                 </section>
 
                 <!-- Tab: Data Mahasiswa -->
+                <section id="admin-section-matakuliah" class="hidden space-y-5 fade-in">
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200 grid sm:grid-cols-4 gap-3">
+                        <input id="mk-nama" placeholder="Matakuliah" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
+                        <select id="mk-sks" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"><option value="2">2 SKS</option><option value="3">3 SKS</option><option value="4">4 SKS</option></select>
+                        <div class="space-y-2"><select id="mk-prodi" aria-label="Prodi" onchange="prodiManual()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"><option value="">Pilih Prodi</option><option>S1 - Teknik Informatika</option><option>D3 - Teknik Informatika</option><option>S1 - Ilmu Komputer</option><option>D3 - Manajemen Komputer</option><option value="manual">Ketik manual</option></select>
+                        <input id="mk-prodi-manual" placeholder="Ketik nama Prodi" class="hidden w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"></div>
+                        <div class="flex gap-2"><button id="mk-simpan" onclick="kirimMk()" class="flex-1 py-2 rounded-xl bg-royal-600 text-white font-bold text-sm">Tambah</button>
+                        <button onclick="isiMk()" class="px-3 py-2 rounded-xl bg-slate-100 text-sm font-bold">Batal</button></div>
+                    </div>
+                    <div id="mk-tabel" class="bg-white rounded-2xl border border-slate-200 overflow-auto"></div>
+                </section>
                 <section id="admin-section-students" class="hidden space-y-5 fade-in">
                     <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 grid sm:grid-cols-3 gap-3 items-end">
                         <label class="text-xs font-semibold text-slate-700">NPM<input id="mhs-npm" type="search" maxlength="100" list="mhs-npm-list" autocomplete="off" oninput="cariNpm()" onchange="cariNpm()" placeholder="Cari NPM atau nama mahasiswa" class="block w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm"></label>
@@ -812,6 +867,11 @@
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <!-- Tombol Aksi -->
                     <div class="bg-white rounded-2xl shadow-md border border-slate-200 p-6 flex flex-col items-center justify-center gap-3">
+                        <button id="btn-data-saya" onclick="isiDataSaya()" class="w-full flex items-center gap-3 p-3 rounded-xl border border-blue-200 bg-blue-50 text-left">
+                            <span class="w-10 h-10 shrink-0 rounded-lg bg-royal-600 text-white flex items-center justify-center"><i class="fa-solid fa-file-pen"></i></span>
+                            <span class="flex-1"><span class="block font-bold text-sm text-navy-900">Isi Formulir</span><span class="block text-xs text-slate-500">Daftarkan kelas dan matakuliah Anda</span></span>
+                            <i class="fa-solid fa-chevron-right text-slate-400"></i>
+                        </button>
                         <div id="dash-exam-title" class="hidden text-center"><h2 class="text-lg font-bold text-navy-900"></h2><p class="text-xs text-slate-500 mt-1"></p></div>
                         <div id="dash-exam-done" class="hidden w-full text-center">
                             <p class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm font-semibold"><i class="fa-solid fa-circle-check mr-1"></i> Jawaban Anda sudah terkirim.</p>
@@ -820,6 +880,7 @@
                         <div id="dash-exam-closed-alert" class="hidden w-full p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold text-center">
                             <i class="fa-solid fa-lock mr-1"></i> Ujian sedang ditutup oleh Administrator.
                         </div>
+                        <select id="exam-mk" aria-label="Matakuliah ujian" class="w-full px-4 py-2.5 rounded-xl border-2 border-slate-200 text-sm"></select>
                         <input id="exam-code" type="text" placeholder="Kode ujian dari pengawas" autocomplete="off" class="w-full px-4 py-2.5 rounded-xl border-2 border-slate-200 text-sm text-center font-bold uppercase">
                         <button id="btn-start-exam" onclick="confirmStartExam()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition active:scale-[0.98]">
                             <i class="fa-solid fa-play"></i> Mulai Ujian Sekarang
@@ -841,7 +902,7 @@
                             <li class="flex items-start gap-3"><i class="fa-solid fa-wifi text-royal-600 w-4 mt-1"></i><span>Gunakan koneksi internet yang stabil. Jangan refresh atau tutup browser.</span></li>
                             <li class="flex items-start gap-3"><i class="fa-solid fa-clock text-royal-600 w-4 mt-1"></i><span>Waktu berjalan sejak ujian dimulai, termasuk saat halaman tertutup.</span></li>
                             <li class="flex items-start gap-3"><i class="fa-solid fa-floppy-disk text-royal-600 w-4 mt-1"></i><span>Jawaban tersimpan otomatis.</span></li>
-                            <li class="flex items-start gap-3"><i class="fa-solid fa-lock text-royal-600 w-4 mt-1"></i><span>Ujian hanya dapat dikerjakan 1 kali.</span></li>
+                            <li class="flex items-start gap-3"><i class="fa-solid fa-lock text-royal-600 w-4 mt-1"></i><span>Setiap matakuliah hanya dapat dikerjakan 1 kali.</span></li>
                             <li class="flex items-start gap-3"><i class="fa-solid fa-user-check text-royal-600 w-4 mt-1"></i><span>Kerjakan sendiri dengan jujur dan ikuti arahan pengawas.</span></li>
                             </ul>
                         </div>
@@ -1442,12 +1503,12 @@
             switchAdminTab(allowedTabs().includes(adminTab) ? adminTab : allowedTabs()[0]);
         }
 
-        const TAB_IZIN = { dashboard: 'dashboard', settings: 'pengaturan', questions: 'bank_soal', students: 'mahasiswa', results: 'hasil', live: 'hasil', semester: 'semester', accounts: 'akun' };
+        const TAB_IZIN = { dashboard: 'dashboard', settings: 'pengaturan', questions: 'bank_soal', matakuliah: 'matakuliah', students: 'mahasiswa', results: 'hasil', live: 'hasil', semester: 'semester', accounts: 'akun' };
         const ROLE_NAMA = { admin: 'Administrator', dosen: 'Dosen', mahasiswa: 'Mahasiswa' };
         const allowedTabs = () => Object.keys(TAB_IZIN).filter(t => db.izin[TAB_IZIN[t]]);
         function applyMenu() {
             Object.keys(TAB_IZIN).forEach(t => document.getElementById('admin-tab-' + t).style.display = db.izin[TAB_IZIN[t]] ? '' : 'none');
-            const ikon = { settings: ['fa-sliders', 'Pengaturan'], questions: ['fa-book-open', 'Bank Soal'], students: ['fa-user-graduate', 'Mahasiswa'],
+            const ikon = { settings: ['fa-sliders', 'Pengaturan'], questions: ['fa-book-open', 'Bank Soal'], matakuliah: ['fa-book', 'Matakuliah'], students: ['fa-user-graduate', 'Mahasiswa'],
                 results: ['fa-users', 'Hasil'], live: ['fa-tower-broadcast', 'Live Ujian'], semester: ['fa-calendar-days', 'Semester'], accounts: ['fa-user-gear', 'Akun'] };
             const petak = (i, l, f) => `<button class="petak" onclick="${f}"><i class="fa-solid ${i}"></i>${l}</button>`;
             document.getElementById('admin-menu').innerHTML = allowedTabs().filter(t => ikon[t]).map(t => petak(ikon[t][0], ikon[t][1], `switchAdminTab('${t}')`)).join('') +
@@ -1473,6 +1534,7 @@
                 dashboard: 'Dashboard Ringkasan',
                 settings: 'Pengaturan Ujian',
                 questions: 'Manajemen Bank Soal',
+                matakuliah: 'Matakuliah',
                 students: 'Data Mahasiswa',
                 results: 'Data Peserta & Hasil Ujian',
                 live: 'Live Sesi Ujian',
@@ -1494,7 +1556,8 @@
             });
             updateAdminHeaderStatus();
             if (tab === 'dashboard') renderAdminDashboard();
-            if (tab === 'settings') renderAdminSettings();
+            if (tab === 'settings') { renderAdminSettings(); }
+            if (tab === 'matakuliah') { isiMk(); renderMk(); }
             if (tab === 'live') mulaiLive(); else hentiLive();
             clearInterval(hasilTimer);
             if (tab === 'results') { muatHasil(false); hasilTimer = setInterval(() => muatHasil(false), 10000); }
@@ -1560,10 +1623,100 @@
         }
 
         async function toggleExamActive() {
-            db = await call('ubahStatus', sid, !db.settings.isActive);
+            if (!db.settings.isActive) { pilihMkUjian(); return; }
+            db = await call('ubahStatus', sid, false);
             updateAdminHeaderStatus();
             renderAdminDashboard();
-            showToast(db.settings.isActive ? 'Ujian berhasil dibuka!' : 'Ujian berhasil ditutup!', 'info');
+            showToast('Ujian berhasil ditutup!', 'info');
+        }
+
+        const kepalaModal = (ikon, judul, ket) => `<div class="km"><span class="km-ikon"><i class="fa-solid ${ikon}"></i></span>
+            <div class="flex-1 min-w-0"><h3>${judul}</h3><p>${ket}</p></div>
+            <button type="button" onclick="closeModal()" aria-label="Tutup"><i class="fa-solid fa-xmark"></i></button></div>`;
+        const kakiModal = (aksi, ikon, label) => `<div class="kk"><button type="button" onclick="closeModal()" class="kk-batal">Batal</button>
+            <button type="button" onclick="${aksi}" class="kk-utama"><i class="fa-solid ${ikon}"></i> ${label}</button></div>`;
+
+        function pilihMkUjian() {
+            if (!db.matakuliah.length) { showToast('Isi dulu menu Matakuliah.', 'warning'); switchAdminTab('matakuliah'); return; }
+            openModal(kepalaModal('fa-door-open', 'Buka akses ujian', 'Pilih matakuliah yang akan diujikan') +
+                `<div class="bm max-h-[55vh] overflow-auto space-y-2.5">${db.matakuliah.map((m, i) => `<label class="kartu-mk">
+                    <input type="checkbox" class="pilih-mk" value="${i}" ${m.dibuka ? 'checked' : ''}>
+                    <span class="flex-1 min-w-0"><b>${esc(m.nama)}</b><small>${esc(m.prodi)}</small></span>
+                    <span class="sks">${esc(m.sks)} SKS</span></label>`).join('')}</div>` +
+                kakiModal('bukaUjian()', 'fa-play', 'Buka akses ujian'));
+        }
+
+        async function bukaUjian() {
+            const pilih = [...document.querySelectorAll('.pilih-mk:checked')].map(c => db.matakuliah[c.value]);
+            if (!pilih.length) { showToast('Pilih minimal satu matakuliah.', 'warning'); return; }
+            db = await call('ubahStatus', sid, true, pilih);
+            closeModal();
+            switchAdminTab(adminTab);
+            showToast('Akses ujian dibuka.', 'info');
+        }
+
+        const tabelMk = (daftar, kosong, aksi) => `<table class="w-full text-sm text-left"><thead class="bg-slate-50 text-xs"><tr><th class="px-4 py-3">Matakuliah</th><th class="px-4 py-3">SKS</th><th class="px-4 py-3">Prodi</th>${aksi ? '<th class="px-4 py-3">Aksi</th>' : ''}</tr></thead><tbody class="divide-y divide-slate-100">${
+            daftar.map((m, i) => `<tr><td class="px-4 py-3">${esc(m.nama)}</td><td class="px-4 py-3">${esc(m.sks)}</td><td class="px-4 py-3">${esc(m.prodi)}</td>${aksi ? `<td class="px-4 py-3 whitespace-nowrap">${aksi(i)}</td>` : ''}</tr>`).join('')
+            || `<tr><td colspan="4" class="px-4 py-6 text-center text-slate-400">${kosong}</td></tr>`}</tbody></table>`;
+        let mkLama = null;
+        function renderMk() {
+            document.getElementById('mk-tabel').innerHTML = tabelMk(db.matakuliah, 'Belum ada matakuliah.', i =>
+                `<button onclick="isiMk(${i})" class="text-royal-700 font-bold mr-3">Edit</button><button onclick="hapusMk(${i})" class="text-rose-600 font-bold">Hapus</button>`);
+        }
+        function isiMk(i) {
+            const m = db.matakuliah[i];
+            mkLama = m || null;
+            ['nama', 'sks'].forEach(k => document.getElementById('mk-' + k).value = m ? m[k] : k === 'sks' ? '2' : '');
+            const prodi = m ? m.prodi : '', sel = document.getElementById('mk-prodi');
+            sel.value = [...sel.options].some(o => o.value === prodi) ? prodi : 'manual';
+            document.getElementById('mk-prodi-manual').value = sel.value === 'manual' ? prodi : '';
+            prodiManual();
+            document.getElementById('mk-simpan').textContent = m ? 'Update' : 'Tambah';
+        }
+        function prodiManual() {
+            document.getElementById('mk-prodi-manual').classList.toggle('hidden', document.getElementById('mk-prodi').value !== 'manual');
+        }
+        async function kirimMk() {
+            const f = {};
+            ['nama', 'sks', 'prodi'].forEach(k => f[k] = document.getElementById('mk-' + k).value.trim());
+            if (f.prodi === 'manual') f.prodi = document.getElementById('mk-prodi-manual').value.trim();
+            db = await call('simpanMatakuliah', sid, f, mkLama);
+            isiMk(); renderMk();
+            showToast('Matakuliah tersimpan.', 'info');
+        }
+        function hapusMk(i) {
+            const m = db.matakuliah[i];
+            confirmBox('Hapus matakuliah?', esc(m.nama), async () => { db = await call('hapusMatakuliah', sid, m); isiMk(); renderMk(); });
+        }
+
+        function isiDataSaya() {
+            if (!beranda.mkBuka.length) { showToast('Belum ada matakuliah yang dibuka.', 'warning'); return; }
+            const isian = (label, ikon, kontrol, lebar = '') => `<label class="isian ${lebar}"><span>${label}</span><div><i class="fa-solid ${ikon}"></i>${kontrol}</div></label>`;
+            const baca = (label, ikon, id, nilai, lebar) => isian(label, ikon, `<input id="${id}" value="${esc(nilai)}" readonly tabindex="-1">`, lebar);
+            openModal(kepalaModal('fa-file-pen', 'Isi Formulir', 'Data peserta ujian semester ini') +
+                `<div class="bm grid grid-cols-2 gap-x-3 gap-y-3.5 max-h-[60vh] overflow-auto">
+                    ${baca('Nama', 'fa-user', 'ds-nama', beranda.akun.nama, 'col-span-2')}
+                    ${baca('NPM', 'fa-id-card', 'ds-npm', beranda.akun.npm || 'Belum diisi')}
+                    ${isian('Kelas', 'fa-users', '<select id="ds-kelas"><option>01</option><option>02</option><option>03</option></select>')}
+                    ${isian('Matakuliah', 'fa-book', `<select id="ds-mk" onchange="isiOtomatis()">${beranda.mkBuka.map((m, i) => `<option value="${i}">${esc(m.nama)}</option>`).join('')}</select>`, 'col-span-2')}
+                    ${baca('SKS', 'fa-layer-group', 'ds-sks', '')}
+                    ${baca('Prodi', 'fa-graduation-cap', 'ds-prodi', '')}
+                    ${baca('Dosen Pengampu', 'fa-chalkboard-user', 'ds-dosen', '', 'col-span-2')}
+                </div>` + kakiModal('kirimDataSaya()', 'fa-floppy-disk', 'Simpan'));
+            isiOtomatis();
+        }
+        function isiOtomatis() {
+            const m = beranda.mkBuka[document.getElementById('ds-mk').value];
+            document.getElementById('ds-sks').value = m.sks;
+            document.getElementById('ds-prodi').value = m.prodi;
+            document.getElementById('ds-dosen').value = m.namaDosen || 'Belum ditentukan';
+        }
+        async function kirimDataSaya() {
+            const m = beranda.mkBuka[document.getElementById('ds-mk').value];
+            beranda = await call('simpanDataSaya', sid, { nama: m.nama, prodi: m.prodi, kelas: document.getElementById('ds-kelas').value });
+            closeModal();
+            renderDashboard();
+            showToast('Formulir tersimpan.', 'info');
         }
 
         // ========== LIVE SESI UJIAN (diperbarui tiap 5 detik) ==========
@@ -1611,6 +1764,15 @@
             document.getElementById('set-duration').value = s.duration;
             document.getElementById('set-code').value = s.code;
             document.getElementById('set-register').checked = s.register;
+            document.getElementById('set-mk').open = false;
+            document.getElementById('set-mk-daftar').innerHTML = db.matakuliah.map((m, i) => `<label class="flex gap-3 items-center px-4 py-2.5 cursor-pointer">
+                <input type="checkbox" class="set-pilih-mk" value="${i}" ${m.dibuka ? 'checked' : ''}><span>${esc(m.nama)} (${esc(m.sks)} SKS, ${esc(m.prodi)})</span></label>`).join('')
+                || '<p class="px-4 py-3 text-slate-400">Isi dulu menu Matakuliah.</p>';
+            teksMk();
+        }
+        const mkDipilih = () => [...document.querySelectorAll('.set-pilih-mk:checked')].map(c => db.matakuliah[c.value]);
+        function teksMk() {
+            document.getElementById('set-mk-teks').textContent = mkDipilih().map(m => m.nama).join(', ') || 'Pilih matakuliah';
         }
 
         document.getElementById('form-settings').addEventListener('submit', async function(e) {
@@ -1620,8 +1782,10 @@
                 description: document.getElementById('set-desc').value,
                 duration: document.getElementById('set-duration').value,
                 code: document.getElementById('set-code').value,
-                register: document.getElementById('set-register').checked
+                register: document.getElementById('set-register').checked,
+                matakuliah: mkDipilih()
             });
+            renderAdminSettings();
             showToast('Pengaturan ujian berhasil disimpan!', 'success');
         });
 
@@ -1956,7 +2120,7 @@
             const terdaftar = adaProdi ? sekelas.filter(m => !m.prodi || sama(m.prodi, f.prodi)) : sekelas;
             if (!adaProdi && sekelas.some(m => m.prodi)) { showToast('Tidak ada mahasiswa prodi ini pada mata kuliah dan kelas tersebut.', 'warning'); return; }
             const data = (terdaftar.length
-                ? terdaftar.map(m => ({ npm: m.npm, nama: m.nama, r: db.results.find(r => r.npm === m.npm) }))
+                ? terdaftar.map(m => ({ npm: m.npm, nama: m.nama, r: db.results.find(r => r.npm === m.npm && r.categoryScores[f.mk] !== undefined) }))
                 : hasilKelas.map(r => ({ npm: r.npm, nama: r.name, r })))
                 .sort((a, b) => String(a.npm).localeCompare(String(b.npm), 'id', { numeric: true }));
             if (!data.length) { showToast('Tidak ada mahasiswa pada mata kuliah dan kelas ini.', 'warning'); return; }
@@ -2082,7 +2246,7 @@
 
         async function lihatDetail(i) {
             const r = db.results[i];
-            const hasil = await call('detailHasil', sid, r.username), d = hasil.daftar;
+            const hasil = await call('detailHasil', sid, r.username, r.matakuliah), d = hasil.daftar;
             const opsi = (huruf, teks) => huruf ? esc(huruf + '. ' + teks) : (hasil.rekam ? 'Tidak dijawab' : 'Tidak terekam');
             const benar = d.filter(s => s.skor > 0).length, kosong = d.filter(s => !s.jawab).length;
             const kotak = [['Total skor', r.totalScore], ['Jumlah soal', d.length], ['Mendapat skor', hasil.rekam ? benar : '-'], ['Tidak dijawab', hasil.rekam ? kosong : '-']];
@@ -2110,7 +2274,7 @@
         function resetUserResult(i) {
             const r = db.results[i];
             confirmBox('Reset hasil ujian?', `Hasil ${r.name} akan dihapus dan peserta dapat ujian ulang.`, async () => {
-                db = await call('resetHasil', sid, r.username);
+                db = await call('resetHasil', sid, r.username, r.matakuliah);
                 renderAdminResults();
                 showToast('Hasil ujian peserta berhasil direset.', 'info');
             });
@@ -2234,7 +2398,14 @@
             st.textContent = b.aktif ? 'Ujian aktif' : 'Ujian ditutup';
             st.className = 'lencana ' + (b.aktif ? 'bg-emerald-400 text-slate-900' : 'bg-rose-500 text-white');
             document.getElementById('dash-exam-done').classList.toggle('hidden', !b.selesai);
-            const canStart = b.izin.ujian && !b.selesai && (b.aktif || b.berjalan);
+            const sisaMk = b.daftarMk.filter(m => !m.selesai);
+            const canStart = b.izin.ujian && (b.berjalan || (b.aktif && sisaMk.length > 0));
+            const pilihan = document.getElementById('exam-mk');
+            pilihan.innerHTML = b.berjalan ? `<option>${esc(b.mkBerjalan || 'Ujian berjalan')}</option>`
+                : sisaMk.map(m => `<option value="${esc(m.nama)}">${esc(m.nama)} (${esc(m.sks)} SKS, ${esc(m.prodi)}), ${m.soal} soal</option>`).join('');
+            pilihan.disabled = !!b.berjalan;
+            pilihan.classList.toggle('hidden', !canStart);
+            document.getElementById('btn-data-saya').classList.toggle('hidden', b.akun.peran !== 'mahasiswa' || !b.aktif || b.berjalan);
             document.getElementById('btn-start-exam').classList.toggle('hidden', !canStart);
             document.getElementById('exam-code').classList.toggle('hidden', !canStart || b.berjalan);
             document.getElementById('dash-exam-closed-alert').classList.toggle('hidden', b.aktif || b.berjalan || b.selesai);
@@ -2250,7 +2421,7 @@
         function renderSelesai() {
             const k = beranda.kerja, el = document.getElementById('done-isi');
             if (!k) { el.innerHTML = ''; return; }
-            const total = beranda.total, n = k.dijawab === '' ? '-' : Number(k.dijawab);
+            const total = k.total || beranda.total, n = k.dijawab === '' ? '-' : Number(k.dijawab);
             const kotak = [['Jumlah soal', total, 'bg-slate-100'], ['Dijawab', n, 'bg-emerald-100'],
                 ['Tidak dijawab', n === '-' ? '-' : Math.max(0, total - n), 'bg-rose-100']];
             const lewat = k.kosong.split(',');
@@ -2451,10 +2622,11 @@
 
         function confirmStartExam() {
             const kode = document.getElementById('exam-code').value.trim();
-            if (!beranda.total) { showToast('Belum ada soal tersedia. Hubungi Admin.', 'error'); return; }
+            const mk = document.getElementById('exam-mk').value;
+            if (!beranda.berjalan && !(beranda.daftarMk.find(m => m.nama === mk) || {}).soal) { showToast('Belum ada soal tersedia. Hubungi Admin.', 'error'); return; }
             if (!beranda.berjalan && !kode) { showToast('Masukkan kode ujian terlebih dahulu.', 'warning'); return; }
             if (beranda.berjalan) { startExam(kode); return; }
-            confirmBox('Mulai ujian sekarang?', 'Timer berjalan otomatis dan ujian hanya dapat dikerjakan 1 kali.', () => startExam(kode));
+            confirmBox('Mulai ujian sekarang?', 'Timer berjalan otomatis dan ujian hanya dapat dikerjakan 1 kali.', () => startExam(kode, mk));
         }
 
         function formatSeconds(sec) {
@@ -2464,8 +2636,8 @@
             return [h, m, s].map(v => String(v).padStart(2, '0')).join(':');
         }
 
-        async function startExam(kode) {
-            const d = await call('mulai', sid, kode);
+        async function startExam(kode, mk) {
+            const d = await call('mulai', sid, kode, mk);
             examState = { currentIndex: 0, answers: d.jawab || {}, soal: d.soal, deadline: Date.now() + d.sisa, finishing: false };
             showSub('participant-exam');
             document.getElementById('active-exam-name').textContent = d.nama;
@@ -2747,11 +2919,10 @@
                     <h3 class="text-lg font-bold text-navy-900">Upload Bank Soal</h3>
                     <button onclick="closeModal()" class="text-slate-400"><i class="fa-solid fa-xmark text-lg"></i></button>
                 </div>
-                <p class="text-xs text-slate-500 mb-3">Pilih matakuliah, lalu unggah file .xlsx, .csv, .docx, atau .txt. Kunci diisi A-E.</p>
+                <p class="text-xs text-slate-500 mb-3">Pilih matakuliah, lalu unggah file .xlsx, .csv, .docx, atau .txt. Kunci diisi A-E.${(db.matakuliah || []).length ? '' : ' Daftar masih kosong, isi dulu menu Matakuliah.'}</p>
                 <select id="upload-mk" onchange="pilihMk()" aria-label="Matakuliah" class="w-full text-sm border border-slate-200 rounded-xl p-2 mb-2">
-                    <option value="">Pilih matakuliah</option>${kodeKategori().map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('')}<option value="__lain">Ketik manual</option>
+                    <option value="">Pilih matakuliah</option>${[...new Set((db.matakuliah || []).map(m => m.nama))].sort((a, b) => a.localeCompare(b, 'id')).map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}
                 </select>
-                <input id="upload-mk-lain" maxlength="80" oninput="pilihMk()" placeholder="Nama matakuliah" aria-label="Nama matakuliah" class="hidden w-full text-sm border border-slate-200 rounded-xl p-2 mb-2">
                 <input id="upload-file" type="file" accept=".xlsx,.xls,.csv,.docx,.txt" class="w-full text-sm border border-slate-200 rounded-xl p-2 mb-2">
                 <button onclick="unduhTemplate()" class="text-xs font-semibold text-royal-600 hover:underline">Unduh template Excel</button>
                 <div id="upload-preview" class="mt-4"></div>
@@ -2774,12 +2945,8 @@
             });
         }
 
-        const mkUpload = () => {
-            const v = document.getElementById('upload-mk').value;
-            return v === '__lain' ? document.getElementById('upload-mk-lain').value.trim() : v;
-        };
+        const mkUpload = () => document.getElementById('upload-mk').value;
         function pilihMk() {
-            document.getElementById('upload-mk-lain').classList.toggle('hidden', document.getElementById('upload-mk').value !== '__lain');
             drafSoal.forEach(q => q.category = mkUpload());
             renderDraf();
         }

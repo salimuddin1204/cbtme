@@ -247,7 +247,8 @@
         body.mengetik #modal-overlay { align-items: flex-start; overflow-y: auto; }
         body.mengetik #modal-overlay #modal-box { margin-bottom: 60vh; flex-shrink: 0; }
         @media (max-width: 639px) {
-            #baris-statistik { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+            #baris-statistik { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 10px;
+                background: #fff; border: 1px solid #e2e8f0; border-radius: 20px; box-shadow: 0 4px 14px rgba(15, 23, 42, .08); }
             #baris-statistik > div { flex-direction: column; justify-content: flex-start; gap: 6px; padding: 10px 3px; text-align: center; min-width: 0;
                 background: rgba(16, 185, 129, .14) !important; border-color: rgba(16, 185, 129, .35) !important; }
             #baris-statistik > div > div:first-child { order: 2; min-width: 0; }

@@ -318,7 +318,10 @@
 
     <!-- Layar Loading -->
     <div id="loading" role="status" aria-live="polite" class="fixed inset-0 z-[100] hidden flex-col items-center justify-center gap-3 bg-slate-900/60 backdrop-blur-sm">
-        <span class="w-14 h-14 rounded-full border-4 border-white/30 border-t-white animate-spin"></span>
+        <p id="loading-persen" class="text-white font-extrabold text-4xl tabular-nums">0%</p>
+        <div class="w-56 h-3 rounded-full bg-white/25 overflow-hidden" aria-hidden="true">
+            <div id="loading-bar" class="h-full rounded-full bg-white" style="width:0%"></div>
+        </div>
         <p id="loading-teks" class="text-white font-bold text-sm">Memuat…</p>
     </div>
 
@@ -1132,14 +1135,24 @@
         const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
         let busy = 0;
-        // Loading tampil minimal LAMA_LOADING milidetik; ubah ke 0 agar hilang begitu proses selesai
-        const LAMA_LOADING = 3000;
-        let loadingMulai = 0, loadingTimer = null;
+        // Persentase naik selama menunggu server (perkiraan, berhenti sebelum 95%).
+        // 100% hanya muncul setelah server menjawab, saat data di layar sudah diperbarui.
+        const JEDA_100 = 500;   // milidetik angka 100% terlihat
+        let loadingTimer = null, persenTimer = null, persen = 0;
+        let rentang = [0, 100];   // bagian persentase untuk proses bertahap (hapus banyak soal)
+        function tampilPersen(n) {
+            persen = n;
+            document.getElementById('loading-persen').textContent = Math.floor(n) + '%';
+            document.getElementById('loading-bar').style.width = n + '%';
+        }
         function tampilLoading(teks) {
             const el = document.getElementById('loading');
             clearTimeout(loadingTimer);
+            if (el.classList.contains('hidden') || persen >= 100) tampilPersen(rentang[0]);
+            clearInterval(persenTimer);
+            const batas = rentang[0] + (rentang[1] - rentang[0]) * 0.95;
+            persenTimer = setInterval(() => tampilPersen(persen + Math.max(0, batas - persen) * 0.04), 100);
             if (el.classList.contains('hidden')) {
-                loadingMulai = Date.now();
                 el.classList.replace('hidden', 'flex');
                 if (document.activeElement) document.activeElement.blur();
             }
@@ -1147,8 +1160,10 @@
         }
         function selesaiLoading() {
             clearTimeout(loadingTimer);
-            loadingTimer = setTimeout(() => document.getElementById('loading').classList.replace('flex', 'hidden'),
-                Math.max(0, LAMA_LOADING - (Date.now() - loadingMulai)));
+            clearInterval(persenTimer);
+            tampilPersen(rentang[1]);
+            if (rentang[1] < 100) return;   // masih ada tahap berikutnya
+            loadingTimer = setTimeout(() => document.getElementById('loading').classList.replace('flex', 'hidden'), JEDA_100);
         }
         function teksLoading(nama) {
             if (/^(simpan|tambah|impor|atur|ubah|kodeBaru|daftar$)/.test(nama)) return 'Menyimpan…';
@@ -1661,14 +1676,14 @@
             if (!db.matakuliah.length) { showToast('Isi dulu menu Matakuliah.', 'warning'); switchAdminTab('matakuliah'); return; }
             openModal(kepalaModal('fa-door-open', 'Buka akses ujian', 'Pilih matakuliah yang akan diujikan') +
                 `<div class="bm max-h-[55vh] overflow-auto space-y-2.5">${db.matakuliah.map((m, i) => `<label class="kartu-mk">
-                    <input type="checkbox" class="pilih-mk" value="${i}" ${m.dibuka ? 'checked' : ''}>
+                    <input type="checkbox" class="pilih-mk" value="${i}" ${m.dibuka ? 'checked' : ''} ${m.terkunci ? 'disabled' : ''}>
                     <span class="flex-1 min-w-0"><b>${esc(m.nama)}</b><small>${esc(m.prodi)}</small></span>
                     <span class="sks">${esc(m.sks)} SKS</span></label>`).join('')}</div>` +
                 kakiModal('bukaUjian()', 'fa-play', 'Buka akses ujian'));
         }
 
         async function bukaUjian() {
-            const pilih = [...document.querySelectorAll('.pilih-mk:checked')].map(c => db.matakuliah[c.value]);
+            const pilih = [...document.querySelectorAll('.pilih-mk:checked:not(:disabled)')].map(c => db.matakuliah[c.value]);
             if (!pilih.length) { showToast('Pilih minimal satu matakuliah.', 'warning'); return; }
             db = await call('ubahStatus', sid, true, pilih);
             closeModal();
@@ -1682,7 +1697,8 @@
         let mkLama = null;
         function renderMk() {
             document.getElementById('mk-tabel').innerHTML = tabelMk(db.matakuliah, 'Belum ada matakuliah.', i =>
-                `<button onclick="isiMk(${i})" class="text-royal-700 font-bold mr-3">Edit</button><button onclick="hapusMk(${i})" class="text-rose-600 font-bold">Hapus</button>`);
+                db.matakuliah[i].milikSaya ? `<button onclick="isiMk(${i})" class="text-royal-700 font-bold mr-3">Edit</button><button onclick="hapusMk(${i})" class="text-rose-600 font-bold">Hapus</button>`
+                    : '<span class="text-xs text-slate-400">Dari Admin</span>');
         }
         function isiMk(i) {
             const m = db.matakuliah[i];
@@ -1789,13 +1805,13 @@
             isianJumlah = Object.fromEntries(Object.entries(drafPaket).map(([k, p]) => [k, p.n]));
             document.getElementById('set-mk').open = false;
             document.getElementById('set-mk-daftar').innerHTML = db.matakuliah.map((m, i) => `<label class="flex gap-3 items-center px-4 py-2.5 cursor-pointer">
-                <input type="checkbox" class="set-pilih-mk" value="${i}" ${m.dibuka ? 'checked' : ''}><span>${esc(m.nama)} (${esc(m.sks)} SKS, ${esc(m.prodi)})</span></label>`).join('')
+                <input type="checkbox" class="set-pilih-mk" value="${i}" ${m.dibuka ? 'checked' : ''} ${m.terkunci ? 'disabled' : ''}><span>${esc(m.nama)} (${esc(m.sks)} SKS, ${esc(m.prodi)})</span></label>`).join('')
                 || '<p class="px-4 py-3 text-slate-400">Isi dulu menu Matakuliah.</p>';
             teksMk();
             document.getElementById('set-acak').checked = !mkDipilih().some(m => (drafPaket[rapi(m.nama)] || {}).acak === false);
             tampilJumlah();
         }
-        const mkDipilih = () => [...document.querySelectorAll('.set-pilih-mk:checked')].map(c => db.matakuliah[c.value]);
+        const mkDipilih = () => [...document.querySelectorAll('.set-pilih-mk:checked:not(:disabled)')].map(c => db.matakuliah[c.value]);
         // ----- jumlah soal diujikan dan generate acak -----
         let drafPaket = {}, isianJumlah = {};
         const rapi = t => String(t || '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -2002,6 +2018,7 @@
         function deleteQuestion(id) {
             confirmBox('Hapus soal ini?', 'Soal akan dihapus dari Spreadsheet.', async () => {
                 db = await call('hapusSoal', sid, id);
+                populateCategoryFilter();
                 renderAdminQuestions();
                 showToast('Soal berhasil dihapus.', 'info');
             });
@@ -2043,7 +2060,15 @@
             const ids = db.questions.filter(q => pilih.has(String(q.id))).map(q => q.id);
             if (!ids.length) { showToast('Centang soal yang akan dihapus.', 'warning'); return; }
             confirmBox(`Hapus ${ids.length} soal?`, 'Soal akan dihapus permanen dari Spreadsheet.', async () => {
-                for (let i = 0; i < ids.length; i += 20) db = await call('hapusBanyakSoal', sid, ids.slice(i, i + 20));
+                try {
+                    for (let i = 0; i < ids.length; i += 20) {
+                        rentang = [i / ids.length * 100, Math.min(100, (i + 20) / ids.length * 100)];
+                        db = await call('hapusBanyakSoal', sid, ids.slice(i, i + 20));
+                    }
+                } finally {
+                    rentang = [0, 100];
+                    selesaiLoading();
+                }
                 populateCategoryFilter();
                 renderAdminQuestions();
                 showToast(`${ids.length} soal dihapus.`, 'info');

@@ -955,6 +955,10 @@ function simpanPengaturan(sid, f) {
   const s = sesi_(sid, 'pengaturan');
   if (!String(f.name).trim() || !String(f.code).trim()) throw new Error('Nama dan kode ujian wajib diisi.');
   if (!(Number(f.duration) >= 1 && Number(f.duration) <= 300)) throw new Error('Durasi harus 1-300 menit.');
+  // ditolak juga di server jika soal belum ada
+  const bank = soalMilik_(soal_(), s);
+  if (!bank.length || (f.matakuliah || []).some(m => !bank.some(q => rapi_(q.category) === rapi_(m.nama))))
+    throw new Error('Belum ada soal. Upload soal dulu di menu Bank Soal.');
   kunci_(() => {
     atur_('nama_ujian', String(f.name).trim(), s.u);
     atur_('deskripsi', String(f.description).trim(), s.u);

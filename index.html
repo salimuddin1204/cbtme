@@ -318,8 +318,11 @@
 
     <!-- Layar Loading -->
     <div id="loading" role="status" aria-live="polite" class="fixed inset-0 z-[100] hidden flex-col items-center justify-center gap-3 bg-slate-900/60 backdrop-blur-sm">
-        <span class="w-14 h-14 rounded-full border-4 border-white/30 border-t-white animate-spin"></span>
+        <div id="loading-cincin" class="w-24 h-24 rounded-full flex items-center justify-center" style="background:conic-gradient(#34d399 0%, rgba(255,255,255,.25) 0)">
+            <div class="w-20 h-20 rounded-full bg-slate-900 flex items-center justify-center"><span id="loading-persen" class="text-white font-extrabold text-xl tabular-nums">0%</span></div>
+        </div>
         <p id="loading-teks" class="text-white font-bold text-sm">Memuat…</p>
+        <div class="w-56 h-2 rounded-full bg-white/25 overflow-hidden" aria-hidden="true"><div id="loading-bar" class="h-full rounded-full bg-emerald-400" style="width:0%"></div></div>
     </div>
 
     <!-- Custom Modal Container -->
@@ -1134,24 +1137,42 @@
         let busy = 0;
         // Loading tampil minimal LAMA_LOADING milidetik; ubah ke 0 agar hilang begitu proses selesai
         const LAMA_LOADING = 3000;
-        let loadingMulai = 0, loadingTimer = null;
+        let loadingMulai = 0, loadingTimer = null, loadingPersen = 0;
+        function pasangPersen(nilai) {
+            loadingPersen = nilai;
+            const p = Math.floor(nilai) + '%';
+            document.getElementById('loading-persen').textContent = p;
+            document.getElementById('loading-bar').style.width = p;
+            document.getElementById('loading-cincin').style.background = `conic-gradient(#34d399 ${p}, rgba(255,255,255,.25) 0)`;
+        }
         function tampilLoading(teks) {
             const el = document.getElementById('loading');
-            clearTimeout(loadingTimer);
+            clearInterval(loadingTimer);
             if (el.classList.contains('hidden')) {
                 loadingMulai = Date.now();
+                pasangPersen(0);
                 el.classList.replace('hidden', 'flex');
                 if (document.activeElement) document.activeElement.blur();
             }
             document.getElementById('loading-teks').textContent = teks || 'Memuat…';
+            // lama proses server tidak diketahui: naik makin pelan dan berhenti di 95% sampai selesai
+            loadingTimer = setInterval(() => pasangPersen(Math.max(loadingPersen, loadingPersen + (95 - loadingPersen) * 0.05)), 100);
         }
         function selesaiLoading() {
-            clearTimeout(loadingTimer);
-            loadingTimer = setTimeout(() => document.getElementById('loading').classList.replace('flex', 'hidden'),
-                Math.max(0, LAMA_LOADING - (Date.now() - loadingMulai)));
+            clearInterval(loadingTimer);
+            const awal = loadingPersen, mulai = Date.now();
+            const lama = Math.max(400, LAMA_LOADING - (mulai - loadingMulai));
+            loadingTimer = setInterval(() => {
+                const bagian = Math.min(1, (Date.now() - mulai) / lama);
+                pasangPersen(awal + (100 - awal) * bagian);
+                if (bagian < 1) return;
+                clearInterval(loadingTimer);   // 100% terlihat sebentar sebelum ditutup
+                loadingTimer = setTimeout(() => document.getElementById('loading').classList.replace('flex', 'hidden'), 250);
+            }, 50);
         }
         function teksLoading(nama) {
-            if (/^(simpan|tambah|impor|atur|ubah|kodeBaru|daftar$)/.test(nama)) return 'Menyimpan…';
+            if (/^(ubah|update|kodeBaru)/.test(nama)) return 'Memperbarui…';
+            if (/^(simpan|tambah|impor|atur|daftar$)/.test(nama)) return 'Menyimpan…';
             if (/^(hapus|reset)/.test(nama)) return 'Menghapus…';
             return { login: 'Sedang masuk…', selesai: 'Mengirim jawaban…', mulai: 'Menyiapkan ujian…' }[nama] || 'Memuat…';
         }

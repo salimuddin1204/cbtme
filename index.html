@@ -618,7 +618,7 @@
                                 <span class="block text-xs font-semibold text-slate-700 mb-1.5">Matakuliah yang dibuka</span>
                                 <details id="set-mk" class="rounded-xl border border-slate-200 text-sm">
                                     <summary class="px-4 py-2.5 cursor-pointer flex items-center justify-between gap-2"><span id="set-mk-teks"></span><i class="fa-solid fa-chevron-down text-slate-400"></i></summary>
-                                    <div id="set-mk-daftar" onchange="teksMk(); tampilJumlah(jumlahDiisi())" class="max-h-56 overflow-auto border-t border-slate-200 divide-y divide-slate-100"></div>
+                                    <div id="set-mk-daftar" onchange="teksMk(); tampilJumlah()" class="max-h-56 overflow-auto border-t border-slate-200 divide-y divide-slate-100"></div>
                                 </details>
                             </div>
                             <div>
@@ -645,9 +645,10 @@
                             <div>
                                 <span class="block text-xs font-semibold text-slate-700 mb-1.5">Jumlah soal dan soal yang diujikan</span>
                                 <div id="set-jumlah" class="rounded-xl border border-slate-200 divide-y divide-slate-100 text-sm"></div>
-                                <p class="text-[11px] text-slate-500 mt-1">Kosongkan kolom "Diujikan" untuk memakai semua soal. Nilai maksimal dihitung dari bobot soal di bank.</p>
+                                <p class="text-[11px] text-slate-500 mt-1">Urutannya: isi jumlah diujikan, klik Generate, lalu Simpan Pengaturan.</p>
+                                <button type="button" onclick="generateAcak()" class="mt-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm flex items-center gap-2"><i class="fa-solid fa-shuffle"></i> Generate Acak Soal</button>
                             </div>
-                            <label class="flex items-center gap-2 text-sm text-slate-700"><input id="set-acak" type="checkbox" class="rounded" checked> Acak soal untuk setiap peserta</label>
+                            <label class="flex items-center gap-2 text-sm text-slate-700"><input id="set-acak" onchange="statusPaket()" type="checkbox" class="rounded" checked> Acak soal untuk setiap peserta</label>
                             <label class="flex items-center gap-2 text-sm text-slate-700"><input id="set-register" type="checkbox" class="rounded"> Pendaftaran peserta baru dibuka</label>
                             <p class="text-[11px] text-slate-500">Ambang lulus per matakuliah diatur di tab Kategori pada Spreadsheet.</p>
                             <div class="pt-2">
@@ -869,6 +870,7 @@
                     <span class="lencana lencana-periode"><i class="fa-solid fa-calendar-days"></i><span class="js-periode"></span></span>
                 </div>
             </section>
+            <div class="kartu-ikut mb-6 p-4 rounded-2xl bg-white border border-slate-200 text-sm text-navy-900"><i class="fa-solid fa-book-open-reader text-royal-600 mr-2"></i>Matakuliah diikuti ujian: <strong class="js-mk-ikut">Belum ada</strong></div>
             <section class="lg:hidden mb-5">
                 <h2 class="font-extrabold text-navy-900 mb-3">Program Layanan</h2>
                 <div id="mhs-program" class="mb-4"></div>
@@ -975,6 +977,7 @@
                         <p class="text-xs text-blue-100">Peserta: <span id="active-participant-name" class="js-nama font-semibold text-white"></span></p>
                         <p class="text-xs text-blue-100"><span class="js-identitas"></span></p>
                         <p class="js-periode text-xs font-semibold text-amber-300"></p>
+                        <div class="text-xs text-blue-100">Matakuliah: <strong class="js-mk-ikut text-white"></strong></div>
                     </div>
 
                     <!-- Progress Bar Horizontal -->
@@ -1058,6 +1061,8 @@
                 <p id="result-exam-subtitle" class="text-sm text-slate-500 mt-0.5">Ujian Online</p>
                 <p class="mt-2"><span class="js-nama font-bold text-navy-900"></span> <span class="js-identitas text-sm text-slate-600 mr-2"></span> <span class="lencana lencana-periode"><i class="fa-solid fa-calendar-days"></i><span class="js-periode"></span></span></p>
             </div>
+
+            <div class="kartu-ikut mb-6 p-4 rounded-2xl bg-white border border-slate-200 text-sm text-navy-900"><i class="fa-solid fa-book-open-reader text-royal-600 mr-2"></i>Matakuliah diikuti ujian: <strong class="js-mk-ikut">Belum ada</strong></div>
 
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <!-- Kartu Besar Skor Akhir -->
@@ -1481,7 +1486,7 @@
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1">NPM</label>
-                            <input id="reg-npm" type="text" inputmode="numeric" required pattern="[0-9]{5,20}" title="5-20 angka" placeholder="Contoh: 26105111001" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            <input id="reg-npm" type="text" inputmode="numeric" required pattern="[0-9]{11}" minlength="11" maxlength="11" oninput="this.value = this.value.replace(/[^0-9]/g, '')" title="NPM harus tepat 11 angka" placeholder="Contoh: 26105111001" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1">Username</label>
@@ -1780,61 +1785,112 @@
             document.getElementById('set-duration').value = s.duration;
             document.getElementById('set-code').value = s.code;
             document.getElementById('set-register').checked = s.register;
+            drafPaket = Object.assign({}, s.paket);
+            isianJumlah = Object.fromEntries(Object.entries(drafPaket).map(([k, p]) => [k, p.n]));
             document.getElementById('set-mk').open = false;
             document.getElementById('set-mk-daftar').innerHTML = db.matakuliah.map((m, i) => `<label class="flex gap-3 items-center px-4 py-2.5 cursor-pointer">
                 <input type="checkbox" class="set-pilih-mk" value="${i}" ${m.dibuka ? 'checked' : ''}><span>${esc(m.nama)} (${esc(m.sks)} SKS, ${esc(m.prodi)})</span></label>`).join('')
                 || '<p class="px-4 py-3 text-slate-400">Isi dulu menu Matakuliah.</p>';
             teksMk();
-            muatAturSoal();
-        }
-        let aturSoalSiap = false;
-        async function muatAturSoal() {
-            aturSoalSiap = false;
-            document.getElementById('set-jumlah').innerHTML = '<p class="px-4 py-3 text-slate-400">Memuat…</p>';
-            const a = await call('ambilAturSoal', sid);
-            document.getElementById('set-acak').checked = a.acak;
-            tampilJumlah(a.jumlah);
-            aturSoalSiap = true;
-        }
-        const jumlahDiisi = () => Object.fromEntries([...document.querySelectorAll('.set-n')].map(i => [i.dataset.mk, i.value]));
-        function tampilJumlah(isi) {
-            const nama = [...new Set(mkDipilih().map(m => m.nama))];
-            document.getElementById('set-jumlah').innerHTML = nama.map(n => {
-                const bank = db.questions.filter(q => q.category === n).length;
-                return `<div class="flex flex-wrap items-center gap-3 px-4 py-2.5">
-                    <span class="flex-1 min-w-[140px]"><b>${esc(n)}</b><small class="block text-slate-500">Di bank: ${bank} soal</small></span>
-                    <label class="text-xs text-slate-600">Diujikan <input type="number" min="1" max="${bank || 1}" data-mk="${esc(n)}" value="${esc(isi[n] || '')}" placeholder="${bank}" oninput="hitungNilai()" class="set-n w-20 ml-1 px-2 py-1.5 rounded-lg border border-slate-200 text-center"></label>
-                    <span class="set-nilai text-xs font-bold text-emerald-600" data-mk="${esc(n)}"></span></div>`;
-            }).join('') || '<p class="px-4 py-3 text-slate-400">Pilih matakuliah terlebih dahulu.</p>';
-            hitungNilai();
-        }
-        function hitungNilai() {
-            const isi = jumlahDiisi();
-            document.querySelectorAll('.set-nilai').forEach(el => {
-                const bobot = db.questions.filter(q => q.category === el.dataset.mk).map(q => Math.max(...q.options.map(o => Number(o.score) || 0)));
-                const n = Math.min(parseInt(isi[el.dataset.mk], 10) || bobot.length, bobot.length);
-                const sama = bobot.every(b => b === bobot[0]);
-                const total = bobot.reduce((t, b) => t + b, 0);
-                el.textContent = `${n} soal, nilai maks. ${sama ? '' : '±'}${bobot.length ? Math.round(total / bobot.length * n * 100) / 100 : 0}`;
-            });
+            document.getElementById('set-acak').checked = !mkDipilih().some(m => (drafPaket[rapi(m.nama)] || {}).acak === false);
+            tampilJumlah();
         }
         const mkDipilih = () => [...document.querySelectorAll('.set-pilih-mk:checked')].map(c => db.matakuliah[c.value]);
+        // ----- jumlah soal diujikan dan generate acak -----
+        let drafPaket = {}, isianJumlah = {};
+        const rapi = t => String(t || '').replace(/\s+/g, ' ').trim().toLowerCase();
+        function acakNomor_(t) {
+          let h = 2166136261;
+          for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619);
+          h = Math.imul(h ^ (h >>> 16), 2246822507);
+          h = Math.imul(h ^ (h >>> 13), 3266489909);
+          return (h ^ (h >>> 16)) >>> 0;
+        }
+        const namaDipilih = () => [...new Set(mkDipilih().map(m => m.nama))];
+        const bankMk = n => db.questions.filter(q => rapi(q.category) === rapi(n));
+        const pakaiAcak = () => document.getElementById('set-acak').checked;
+        // paket berlaku hanya jika jumlahnya sama dengan yang sedang diisi
+        const sudahGenerate = n => { const p = drafPaket[rapi(n)]; return !!(p && p.seed && p.n === Number(isianJumlah[rapi(n)])); };
+
+        function tampilJumlah() {
+            document.getElementById('set-jumlah').innerHTML = namaDipilih().map(n => {
+                const bank = bankMk(n).length;
+                return `<div class="baris-paket px-4 py-3" data-mk="${esc(n)}">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span class="flex-1 min-w-[140px]"><b>${esc(n)}</b><small class="block text-slate-500">Jumlah soal di bank: ${bank}</small></span>
+                        <label class="text-xs text-slate-600">Diujikan <input type="number" min="1" max="${bank}" value="${esc(isianJumlah[rapi(n)] || '')}" ${bank ? '' : 'disabled'} oninput="isianJumlah[rapi(this.closest('.baris-paket').dataset.mk)] = this.value; statusPaket()" class="w-20 ml-1 px-2 py-1.5 rounded-lg border border-slate-200 text-center"></label>
+                    </div>
+                    <div class="status-paket mt-1 text-xs"></div></div>`;
+            }).join('') || '<p class="px-4 py-3 text-slate-400">Pilih matakuliah terlebih dahulu.</p>';
+            statusPaket();
+        }
+
+        // contoh memakai mahasiswa terdaftar dan rumus yang sama dengan server
+        function contohAcak(n) {
+            const p = drafPaket[rapi(n)], bank = bankMk(n);
+            const peserta = (db.mahasiswa || []).filter(m => rapi(m.matakuliah) === rapi(n)).slice(0, 3);
+            const daftar = peserta.length ? peserta : [1, 2, 3].map(i => ({ nama: 'Contoh peserta ' + i, npm: 'contoh' + i }));
+            return daftar.map(m => {
+                const soal = bank.filter(q => !m.akun || !q.akun || rapi(q.akun) === 'admin' || rapi(q.akun) === rapi(m.akun));
+                const nomor = soal.map(q => ({ no: bank.indexOf(q) + 1, k: acakNomor_(p.seed + '|' + m.npm + '|' + q.id) }))
+                    .sort((a, b) => a.k - b.k).slice(0, p.n).map(x => x.no);
+                return `<div class="text-slate-500"><b class="text-slate-700">${esc(m.nama)}</b>: ${nomor.slice(0, 15).join(', ')}${nomor.length > 15 ? ', …' : ''}</div>`;
+            }).join('');
+        }
+
+        function statusPaket() {
+            document.querySelectorAll('.baris-paket').forEach(el => {
+                const n = el.dataset.mk, bank = bankMk(n), jml = Number(isianJumlah[rapi(n)]);
+                const box = el.querySelector('.status-paket');
+                if (!bank.length) box.innerHTML = '<span class="text-rose-600">Belum ada soal di bank.</span>';
+                else if (!Number.isInteger(jml) || jml < 1 || jml > bank.length) box.innerHTML = `<span class="text-amber-700">Isi jumlah 1 sampai ${bank.length}.</span>`;
+                else {
+                    const total = bank.reduce((t, q) => t + Math.max(...q.options.map(o => Number(o.score) || 0)), 0);
+                    const nilai = `${jml} dari ${bank.length} soal, nilai maks. ±${Math.round(total / bank.length * jml * 100) / 100}`;
+                    if (!pakaiAcak()) box.innerHTML = `<span class="text-emerald-600">${nilai}, urutan sesuai bank.</span>`;
+                    else if (!sudahGenerate(n)) box.innerHTML = `<span class="text-amber-700">${nilai}. Belum di-generate.</span>`;
+                    else box.innerHTML = `<span class="font-bold text-emerald-600">${nilai}. Acak sudah dibuat. Nomor soal tiap peserta:</span>${contohAcak(n)}`;
+                }
+            });
+        }
+
+        const jumlahSalah = () => namaDipilih().find(n => {
+            const bank = bankMk(n).length, jml = Number(isianJumlah[rapi(n)]);
+            return bank && !(Number.isInteger(jml) && jml >= 1 && jml <= bank);
+        });
+
+        function generateAcak() {
+            if (!namaDipilih().length) { showToast('Pilih matakuliah terlebih dahulu.', 'warning'); return; }
+            if (!pakaiAcak()) { showToast('Centang "Acak soal" terlebih dahulu.', 'warning'); return; }
+            const salah = jumlahSalah();
+            if (salah) { showToast('Periksa jumlah soal diujikan: ' + salah, 'warning'); return; }
+            namaDipilih().filter(n => bankMk(n).length).forEach(n =>
+                drafPaket[rapi(n)] = { n: Number(isianJumlah[rapi(n)]), seed: Math.random().toString(36).slice(2, 10), acak: true });
+            statusPaket();
+            showToast('Acak soal dibuat. Klik Simpan Pengaturan.', 'success');
+        }
+
         function teksMk() {
             document.getElementById('set-mk-teks').textContent = mkDipilih().map(m => m.nama).join(', ') || 'Pilih matakuliah';
         }
 
         document.getElementById('form-settings').addEventListener('submit', async function(e) {
             e.preventDefault();
-            if (!aturSoalSiap) { showToast('Pengaturan soal belum termuat. Buka ulang halaman ini.', 'warning'); return; }
-            const atur = { acak: document.getElementById('set-acak').checked, jumlah: jumlahDiisi() };
-            await call('aturSoal', sid, atur);
+            const salah = jumlahSalah();
+            if (salah) { showToast('Pilih dulu jumlah soal diujikan: ' + salah, 'warning'); return; }
+            const nama = namaDipilih().filter(n => bankMk(n).length);
+            const belum = pakaiAcak() && nama.find(n => !sudahGenerate(n));
+            if (belum) { showToast('Klik Generate Acak Soal dulu: ' + belum, 'warning'); return; }
+            const paket = Object.fromEntries(nama.map(n => [n, { n: Number(isianJumlah[rapi(n)]),
+                seed: (drafPaket[rapi(n)] || {}).seed || '', acak: pakaiAcak() }]));
             db = await call('simpanPengaturan', sid, {
                 name: document.getElementById('set-name').value,
                 description: document.getElementById('set-desc').value,
                 duration: document.getElementById('set-duration').value,
                 code: document.getElementById('set-code').value,
                 register: document.getElementById('set-register').checked,
-                matakuliah: mkDipilih()
+                matakuliah: mkDipilih(),
+                paket
             });
             renderAdminSettings();
             showToast('Pengaturan ujian berhasil disimpan!', 'success');
@@ -2167,10 +2223,10 @@
         const bacaIsian = () => { try { return JSON.parse(localStorage.getItem(SIMPAN_DPNA)) || {}; } catch (err) { return {}; } };
 
         function cetakHasil() {
-            const mhs = db.mahasiswa || [];
-            const daftarMk = [...new Set(mhs.map(m => m.matakuliah).concat(db.results.flatMap(r => Object.keys(r.categoryScores))).filter(Boolean))].sort();
+            // DPNA hanya memakai data Peserta & Hasil
+            const daftarMk = [...new Set(db.results.flatMap(r => Object.keys(r.categoryScores)).filter(Boolean))].sort();
             if (!daftarMk.length) { showToast('Tidak ada data untuk dicetak.', 'warning'); return; }
-            const daftarKls = [...new Set(mhs.map(m => m.kelas).concat(db.results.flatMap(daftarKelas)).filter(Boolean))].sort();
+            const daftarKls = [...new Set(db.results.flatMap(daftarKelas).filter(Boolean))].sort();
             const lama = bacaIsian(), kelasKini = document.getElementById('hasil-kelas').value || lama.kelas;
             const input = 'block w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm';
             const pilihan = (id, label, daftar, kini) => `<label class="block text-xs font-semibold">${label}<select id="${id}" class="${input}">${daftar.map(v => `<option ${v === kini ? 'selected' : ''} value="${esc(v)}">${esc(v)}</option>`).join('')}</select></label>`;
@@ -2210,20 +2266,12 @@
             const batas = f.batas.split(',').map(Number);
             if (batas.length !== 4 || batas.some(n => !Number.isFinite(n))) { showToast('Isi 4 batas nilai, contoh 80,70,60,50.', 'warning'); return; }
             const sama = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
-            const hasilKelas = db.results.filter(r => daftarKelas(r).includes(f.kelas) && r.categoryScores[f.mk] !== undefined);
-            const sekelas = (db.mahasiswa || []).filter(m => sama(m.matakuliah, f.mk) && m.kelas === f.kelas && m.status !== 'NONAKTIF');
-            const adaProdi = sekelas.some(m => m.prodi && sama(m.prodi, f.prodi));
-            // mahasiswa yang prodinya belum diisi tetap ikut dicetak
-            const terdaftar = adaProdi ? sekelas.filter(m => !m.prodi || sama(m.prodi, f.prodi)) : sekelas;
-            if (!adaProdi && sekelas.some(m => m.prodi)) { showToast('Tidak ada mahasiswa prodi ini pada mata kuliah dan kelas tersebut.', 'warning'); return; }
-            const data = (terdaftar.length
-                ? terdaftar.map(m => ({ npm: m.npm, nama: m.nama, r: db.results.find(r => r.npm === m.npm && r.categoryScores[f.mk] !== undefined) }))
-                : hasilKelas.map(r => ({ npm: r.npm, nama: r.name, r })))
+            // prodi yang belum diisi tetap ikut dicetak
+            const data = db.results.filter(r => daftarKelas(r).includes(f.kelas) && r.categoryScores[f.mk] !== undefined &&
+                    (!prodiDari(r.npm) || prodiDari(r.npm).split(', ').some(p => sama(p, f.prodi))))
+                .map(r => ({ npm: r.npm, nama: r.name, r }))
                 .sort((a, b) => String(a.npm).localeCompare(String(b.npm), 'id', { numeric: true }));
-            if (!data.length) { showToast('Tidak ada mahasiswa pada mata kuliah dan kelas ini.', 'warning'); return; }
-            const luar = terdaftar.length ? hasilKelas.filter(r => !sekelas.some(m => m.npm === r.npm)).length : 0;
-            if (luar) showToast(`${luar} peserta ujian belum ada di Data Mahasiswa dan tidak dicetak.`, 'warning');
-
+            if (!data.length) { showToast('Belum ada hasil ujian untuk mata kuliah, kelas, dan prodi ini.', 'warning'); return; }
             const w = window.open('', '_blank');
             if (!w) { showToast('Izinkan pop-up untuk mencetak.', 'warning'); return; }
             const tanggal = f.tanggal ? f.tanggal.split('-').reverse().join('-') : '';
@@ -2452,7 +2500,7 @@
         // ========== PESERTA ==========
         let beranda = null;
         async function initParticipantPanel() {
-            beranda = await ambilBeranda();
+            beranda = await call('beranda', sid);
             showView('view-participant');
             muatProfil();
             renderDashboard();
@@ -2466,23 +2514,18 @@
             document.querySelectorAll('#mhs-nav button').forEach((b, i) => b.classList.toggle('aktif', i === (id === 'participant-result' ? 1 : 0)));
         }
 
-        // jumlah soal di beranda mengikuti jumlah yang diujikan
-        async function ambilBeranda() {
-            const [b, a] = await Promise.all([call('beranda', sid), call('ambilAturSoal', sid)]);
-            b.kategori.forEach(k => {
-                const n = a.jumlah[k.kode];
-                if (n && n < k.jumlah) { b.total -= k.jumlah - n; k.jumlah = n; }
-            });
-            return b;
+        async function showParticipantDashboard() {
+            beranda = await call('beranda', sid);
+            renderDashboard();
         }
 
-        async function showParticipantDashboard() {
-            beranda = await ambilBeranda();
-            renderDashboard();
+        function tampilMkIkut(daftar) {
+            document.querySelectorAll('.js-mk-ikut').forEach(el => el.textContent = daftar.join(', ') || 'Belum ada');
         }
 
         function renderDashboard() {
             const b = beranda;
+            tampilMkIkut(b.mkIkut || []);
             showSub('participant-dashboard');
             document.getElementById('dash-exam-name').textContent = b.nama;
             document.getElementById('dash-exam-desc').textContent = b.deskripsi;
@@ -2744,9 +2787,10 @@
         }
 
         async function startExam(kode, mk) {
-            const d = await call('mulaiAcak', sid, kode, mk);
+            const d = await call('mulai', sid, kode, mk);
             examState = { currentIndex: 0, answers: d.jawab || {}, soal: d.soal, deadline: Date.now() + d.sisa, finishing: false };
             showSub('participant-exam');
+            tampilMkIkut([...new Set(d.soal.map(q => q.category))]);   // di halaman ujian: matakuliah yang sedang dikerjakan
             document.getElementById('active-exam-name').textContent = d.nama;
             renderExamQuestion();
             startTimer();

@@ -485,12 +485,17 @@ const prodi_ = t => String(t || '').trim().replace(/^D3 Teknik/i, 'D3 - Teknik')
 function mk_() {
   if (!ss_().getSheetByName('Matakuliah')) return [];
   return tabel_('Matakuliah').rows.filter(r => r.get('Matakuliah')).map(r => ({baris: r.baris, nama: r.get('Matakuliah'),
-    sks: r.get('SKS'), prodi: prodi_(r.get('Prodi')), dibuka: r.get('Dibuka').toUpperCase() === 'YA', dosen: r.get('Dosen')}));
+    sks: r.get('SKS'), prodi: prodi_(r.get('Prodi')), dibuka: r.get('Dibuka').toUpperCase() === 'YA', dosen: r.get('Dosen'), akun: r.get('akun')}));
 }
+// Matakuliah buatan Dosen hanya untuk Dosen itu. Yang kolom "akun"-nya kosong (buatan Admin) dipakai bersama.
+const mkSendiri_ = (m, s) => rapi_(m.akun) === rapi_(s.u);
+const lihatMk_ = (m, s) => s.peran === 'admin' || !m.akun || mkSendiri_(m, s);
+// membuka/menutup ujian: milik sendiri, atau matakuliah bersama yang tidak sedang dibuka orang lain
+const bolehBuka_ = (m, s) => s.peran === 'admin' || mkSendiri_(m, s) || (!m.akun && (!m.dibuka || rapi_(m.dosen) === rapi_(s.u)));
 const samaMk_ = (a, b) => rapi_(a.nama) === rapi_(b.nama) && rapi_(a.prodi) === rapi_(b.prodi);
 function siapkanMk_() {
   if (!ss_().getSheetByName('Matakuliah')) ss_().insertSheet('Matakuliah');
-  pastikanKolom_('Matakuliah', ['Matakuliah', 'SKS', 'Prodi', 'Dibuka', 'Dosen']);
+  pastikanKolom_('Matakuliah', ['Matakuliah', 'SKS', 'Prodi', 'Dibuka', 'Dosen', 'akun']);
 }
 // matakuliah mahasiswa ini yang sedang dibuka
 function mkPeserta_(npm) {
@@ -502,7 +507,7 @@ const sudahUjian_ = (r, mk) => String(r.matakuliah).split(',').some(x => rapi_(x
 
 // lama = {nama, prodi} saat mengubah, null saat menambah
 function simpanMatakuliah(sid, f, lama) {
-  sesi_(sid, 'matakuliah');
+  const s = sesi_(sid, 'matakuliah');
   const d = {nama: String(f.nama || '').trim().slice(0, 80), sks: String(f.sks || ''),
     prodi: prodi_(f.prodi).replace(/[,\s]+/g, ' ').trim().slice(0, 80)};
   if (!d.nama || /,/.test(d.nama) || !d.prodi) throw new Error('Matakuliah (tanpa koma) dan Prodi wajib diisi.');
@@ -511,15 +516,22 @@ function simpanMatakuliah(sid, f, lama) {
     siapkanMk_();
     const semua = mk_(), x = lama && semua.find(m => samaMk_(m, lama));
     if (lama && !x) throw new Error('Data tidak ditemukan. Muat ulang halaman.');
-    if (semua.some(m => samaMk_(m, d) && (!x || m.baris !== x.baris))) throw new Error('Matakuliah ini sudah ada pada prodi tersebut.');
+    if (x && s.peran !== 'admin' && !mkSendiri_(x, s)) throw new Error('Matakuliah ini bukan milik Anda.');
+    if (semua.some(m => samaMk_(m, d) && (!x || m.baris !== x.baris))) throw new Error('Matakuliah ini sudah ada pada prodi tersebut. Hubungi Administrator.');
     const isi = {Matakuliah: d.nama, SKS: d.sks, Prodi: d.prodi};
-    if (x) isi_('Matakuliah', x.baris, isi); else tambah_('Matakuliah', isi);
+    if (x) isi_('Matakuliah', x.baris, isi);
+    else tambah_('Matakuliah', Object.assign(isi, {akun: s.peran === 'dosen' ? s.u : ''}));
   });
   return dataAdmin(sid);
 }
 function hapusMatakuliah(sid, kunci) {
-  sesi_(sid, 'matakuliah');
-  kunci_(() => { const x = mk_().find(m => samaMk_(m, kunci)); if (x) sheet_('Matakuliah').deleteRow(x.baris); });
+  const s = sesi_(sid, 'matakuliah');
+  kunci_(() => {
+    const x = mk_().find(m => samaMk_(m, kunci));
+    if (!x) throw new Error('Data tidak ditemukan. Muat ulang halaman.');
+    if (s.peran !== 'admin' && !mkSendiri_(x, s)) throw new Error('Matakuliah ini bukan milik Anda.');
+    sheet_('Matakuliah').deleteRow(x.baris);
+  });
   return dataAdmin(sid);
 }
 // mahasiswa mengisi datanya sendiri ke tab Mahasiswa
@@ -695,7 +707,8 @@ function dataAdmin(sid) {
     prodiNpm[npm] = [...new Set(mhsSaya.filter(m => m.npm === npm && m.prodi).map(m => m.prodi))].join(', '));
   // Dosen hanya menerima data miliknya; Admin menerima semuanya
   return {
-    matakuliah: izin.matakuliah ? mk_() : [],
+    matakuliah: izin.matakuliah ? mk_().filter(m => lihatMk_(m, s)).map(m => Object.assign(m,
+      {milikSaya: admin || mkSendiri_(m, s), terkunci: !bolehBuka_(m, s)})) : [],
     mahasiswa: izin.mahasiswa ? mhsSaya : [],
     mahasiswaSemua: admin ? mahasiswa_() : [],
     daftarDosen: admin ? akun.filter(a => a.role === 'dosen').map(a => ({username: a.username, nama: a.nama})) : [],
@@ -704,7 +717,7 @@ function dataAdmin(sid) {
     daftarNpm: izin.mahasiswa ? akunMhs.filter(a => a.npm).map(a => ({npm: a.npm, nama: a.nama})) : [],
     peran: s.peran, saya: s.u, izin, periode: periode_(), akun: {nama: s.nama, npm: s.npm, peran: s.peran},
     settings: {name: c.nama_ujian, description: c.deskripsi, duration: Number(c.menit), code: izin.pengaturan ? c.kode : '',
-      isActive: c.status === 'AKTIF', register: c.daftar === 'BUKA', categories: kategori_(soal), paket: izin.pengaturan ? paket_(c) : {}},
+      isActive: c.status === 'AKTIF' && (admin || mk_().some(m => m.dibuka && (mkSendiri_(m, s) || rapi_(m.dosen) === rapi_(s.u)))), register: c.daftar === 'BUKA', categories: kategori_(soal), paket: izin.pengaturan ? paket_(c) : {}},
     participants: admin ? akunMhs.length : new Set(mhsSaya.map(m => m.npm)).size,
     totalQuestions: soal.length,
     avgScore: hasil.length ? Math.round(hasil.reduce((t, r) => t + r.totalScore, 0) / hasil.length) : 0,
@@ -826,7 +839,8 @@ function hapusMahasiswa(sid, kunci) {
   const s = sesi_(sid, 'mahasiswa');
   kunci_(() => {
     const x = mhsAktif_().find(m => milik_(m, s) && sama_(m, kunci));
-    if (x) sheet_('Mahasiswa').deleteRow(x.baris);
+    if (!x) throw new Error('Data tidak ditemukan. Muat ulang halaman.');
+    sheet_('Mahasiswa').deleteRow(x.baris);
   });
   return dataAdmin(sid);
 }
@@ -917,12 +931,13 @@ function atur_(kunci, nilai, akun) {
 // menandai matakuliah yang dibuka beserta dosen pembukanya, lalu mencatatnya di sheet Pengaturan
 function bukaMk_(s, pilih) {
   siapkanMk_();
-  const semua = mk_(), buka = semua.filter(m => pilih.some(p => samaMk_(m, p)));
-  semua.forEach(m => {
-    const dipilih = buka.indexOf(m) >= 0;
+  // Dosen hanya mengubah matakuliah yang boleh ia atur; pilihan Dosen lain tidak ikut tertutup
+  mk_().filter(m => bolehBuka_(m, s)).forEach(m => {
+    const dipilih = pilih.some(p => samaMk_(m, p));
     const dosen = !dipilih ? '' : m.dibuka && m.dosen ? m.dosen : s.peran === 'dosen' ? s.u : '';
     isi_('Matakuliah', m.baris, {Dibuka: dipilih ? 'YA' : '', Dosen: dosen});
   });
+  const buka = mk_().filter(m => m.dibuka);
   ['matakuliah', 'sks', 'prodi'].forEach(k =>
     atur_(k, buka.map(m => k === 'matakuliah' ? m.nama : m[k]).join(', '), s.u));
 }
@@ -931,7 +946,7 @@ function bukaMk_(s, pilih) {
 function pengampu_(m, users, soal) {
   const cari = u => u && users.find(r => rapi_(r.get('username')) === rapi_(u));
   const dosen = u => { const x = cari(u); return x && peranDari_(x.get('username'), x.get('role')) === 'dosen' ? x : null; };
-  let x = dosen(m.dosen);
+  let x = dosen(m.dosen) || dosen(m.akun);
   soal.forEach(q => { if (!x && rapi_(q.category) === rapi_(m.nama)) x = dosen(q.akun); });
   return x || users.find(r => peranDari_(r.get('username'), r.get('role')) === 'admin') || null;
 }
@@ -1010,8 +1025,11 @@ function ubahStatus(sid, aktif, pilih) {
   const s = sesi_(sid, 'pengaturan');
   kunci_(() => {
     if (aktif) {
-      if (!mk_().some(m => (pilih || []).some(p => samaMk_(m, p)))) throw new Error('Pilih minimal satu matakuliah.');
+      if (!mk_().some(m => bolehBuka_(m, s) && (pilih || []).some(p => samaMk_(m, p)))) throw new Error('Pilih minimal satu matakuliah.');
       bukaMk_(s, pilih);
+    } else if (s.peran === 'dosen') {
+      bukaMk_(s, []);   // Dosen hanya menutup matakuliahnya sendiri
+      if (mk_().some(m => m.dibuka)) return;
     }
     atur_('status', aktif ? 'AKTIF' : 'TUTUP', s.u);
   });
@@ -1095,7 +1113,11 @@ function imporSoal(sid, daftar) {
 
 function hapusSoal(sid, id) {
   const s = sesi_(sid, 'bank_soal');
-  kunci_(() => { const q = soalMilik_(soal_(), s).find(x => x.id === id); if (q) sheet_('Soal').deleteRow(q.baris); });
+  kunci_(() => {
+    const q = soalMilik_(soal_(), s).find(x => x.id === id);
+    if (!q) throw new Error('Soal tidak ditemukan di Bank Soal Anda.');
+    sheet_('Soal').deleteRow(q.baris);
+  });
   return dataAdmin(sid);
 }
 

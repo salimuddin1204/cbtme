@@ -44,7 +44,7 @@ function doGet() {
 function doPost(e) {
   const API = {login, pulihkan, keluar, daftar, profil, simpanFoto, beranda, mulai, simpan, selesai, dataAdmin,
     simpanMahasiswa, hapusMahasiswa, simpanMatakuliah, hapusMatakuliah, simpanDataSaya, aturSemester, simpanAkun, hapusAkun, simpanPengaturan, kodeBaru, dataLive,
-    ubahStatus, simpanSoal, imporSoal, hapusSoal, dataHasil, detailHasil, resetHasil};
+    ubahStatus, simpanSoal, imporSoal, hapusSoal, hapusBanyakSoal, dataHasil, detailHasil, resetHasil};
   let hasil;
   try {
     const p = JSON.parse(e.postData.contents);
@@ -272,8 +272,42 @@ function soalPeserta_(npm, mk) {
   return soal_().filter(q => data.some(m => rapi_(m.matakuliah) === rapi_(q.category) &&
     (admin.indexOf(rapi_(q.akun)) >= 0 || rapi_(q.akun) === rapi_(m.akun))));
 }
-// soal yang sudah dikunci saat ujian dimulai
-const soalUjian_ = (st, npm) => st && st.ids ? soal_().filter(q => st.ids.indexOf(q.id) >= 0) : soalPeserta_(npm);
+/* ---------- jumlah soal yang diujikan dan acak soal ---------- */
+// {nama matakuliah: {n: jumlah diujikan, seed: paket acak, acak: true/false}}
+function paket_(c) {
+  try { return JSON.parse((c || cfg_()).paket_soal || '{}'); } catch (err) { return {}; }
+}
+// angka acak yang tetap untuk teks yang sama (rumus yang sama dipakai untuk contoh di halaman pengaturan)
+function acakNomor_(t) {
+  let h = 2166136261;
+  for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619);
+  h = Math.imul(h ^ (h >>> 16), 2246822507);
+  h = Math.imul(h ^ (h >>> 13), 3266489909);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+function pilihSoal_(soal, npm, mk, paket) {
+  const p = paket[rapi_(mk)];
+  if (!p) return soal;
+  const urut = !p.acak ? soal : soal.map(q => ({q, k: acakNomor_(p.seed + '|' + npm + '|' + q.id)}))
+    .sort((a, b) => a.k - b.k).map(x => x.q);
+  return urut.slice(0, p.n);
+}
+// membatasi jumlah soal per matakuliah untuk ringkasan di beranda
+function batasi_(soal, paket) {
+  const hitung = {};
+  return soal.filter(q => {
+    const k = rapi_(q.category), p = paket[k];
+    hitung[k] = (hitung[k] || 0) + 1;
+    return !p || hitung[k] <= p.n;
+  });
+}
+
+// soal yang sudah dikunci saat ujian dimulai, dengan urutan milik peserta tersebut
+const soalUjian_ = (st, npm) => {
+  if (!st || !st.ids) return batasi_(soalPeserta_(npm), paket_());
+  const peta = new Map(soal_().map(q => [q.id, q]));
+  return st.ids.map(id => peta.get(id)).filter(Boolean);
+};
 
 // matakuliah (huruf kecil) yang diampu dosen ini untuk satu mahasiswa
 const mkDiampu_ = (s, npm, mhs) => mhs.filter(m => m.npm === npm && milik_(m, s)).map(m => rapi_(m.matakuliah));
@@ -409,7 +443,7 @@ function hapusDemo() {
 
 function daftar(nama, u, p, npm) {
   npm = String(npm || '').trim();
-  if (!/^\d{5,20}$/.test(npm)) throw new Error('NPM harus 5-20 angka.');
+  if (!/^\d{11}$/.test(npm)) throw new Error('NPM harus tepat 11 angka.');
   nama = String(nama).trim().slice(0, 80);
   u = String(u).trim();
   p = String(p);
@@ -503,6 +537,7 @@ function simpanDataSaya(sid, f) {
 
 /* ---------- peserta ---------- */
 function beranda(sid) {
+  kirimKedaluwarsa_();
   const s = sesi_(sid), c = cfg_(), izin = s.izin;
   if (!izin.ujian && !izin.info_ujian) throw new Error('Role Anda tidak memiliki akses ke halaman ujian.');
   const hasil = hasilAktif_().filter(r => r.username === s.u).pop() || null;
@@ -510,9 +545,12 @@ function beranda(sid) {
   const soal = soalUjian_(st, s.npm);
   const saya = hasilAktif_().filter(r => r.username === s.u), mhs = s.peran === 'mahasiswa';
   const daftarMk = mhs && s.npm ? mkPeserta_(s.npm).map(m => ({nama: m.matakuliah, sks: m.sks, prodi: m.prodi,
-    soal: soalPeserta_(s.npm, m.matakuliah).length, selesai: saya.some(r => sudahUjian_(r, m.matakuliah))})) : [];
+    soal: batasi_(soalPeserta_(s.npm, m.matakuliah), paket_(c)).length, selesai: saya.some(r => sudahUjian_(r, m.matakuliah))})) : [];
   return {
     izin, daftarMk, mkBerjalan: st && st.mk || '',
+    // matakuliah yang sudah diikuti dengan Kode Ujian pada semester aktif (termasuk yang sedang dikerjakan)
+    mkIkut: [...new Set(saya.reduce((a, r) => a.concat(String(r.matakuliah).split(',')), [])
+      .concat(st && st.mk || '').map(x => x.trim()).filter(Boolean))],
     mkBuka: !mhs ? [] : (() => {
       const users = tabel_('Users').rows, semuaSoal = soal_();
       return mk_().filter(m => m.dibuka).map(m => {
@@ -540,6 +578,7 @@ function beranda(sid) {
 }
 
 function mulai(sid, kode, mk) {
+  kirimKedaluwarsa_();
   const s = sesi_(sid, 'ujian'), c = cfg_();
   return kunci_(() => {
     let st = JSON.parse(props_().getProperty('u_' + s.u) || 'null');
@@ -550,7 +589,7 @@ function mulai(sid, kode, mk) {
       if (hasilAktif_().some(r => r.username === s.u && sudahUjian_(r, mk))) throw new Error('Anda sudah mengikuti ujian matakuliah ini.');
       if (c.status !== 'AKTIF') throw new Error('Ujian sedang ditutup.');
       if (String(kode).trim().toUpperCase() !== c.kode.toUpperCase()) throw new Error('Kode ujian salah.');
-      const ids = soalPeserta_(s.npm, mk).map(q => q.id);
+      const ids = pilihSoal_(soalPeserta_(s.npm, mk), s.npm, mk, paket_(c)).map(q => q.id);
       if (!ids.length) throw new Error('Belum ada soal untuk Anda. Pastikan Anda sudah terdaftar di Data Mahasiswa dan dosen pengampu sudah mengunggah soal.');
       st = {mulai: Date.now(), akhir: Date.now() + Number(c.menit) * 60000, jawab: {}, ids, mk, semester: a.semester, tahun: a.tahun};
       props_().setProperty('u_' + s.u, JSON.stringify(st));
@@ -579,8 +618,18 @@ function selesai(sid, jawab) {
   return kunci_(() => {
     simpanState_(s.u, jawab);
     const st = JSON.parse(props_().getProperty('u_' + s.u) || 'null');
-    if (!st) throw new Error('Ujian tidak ditemukan atau sudah dikirim.');
-    const soal = soalUjian_(st, s.npm), skor = {}, maks = {};
+    if (!st) {
+      if (barisHasil_(s.u).length) return;   // sudah dikirim otomatis saat waktu habis
+      throw new Error('Ujian tidak ditemukan atau sudah dikirim.');
+    }
+    kirimHasil_(s.u, st);
+  });
+}
+
+// mencatat satu ujian ke tab Hasil, baik dikirim peserta maupun otomatis
+function kirimHasil_(u, st) {
+    const x = akun_(u), nama = (x && x.get('nama')) || u, npm = x ? x.get('nidn/npm') : '';
+    const soal = soalUjian_(st, npm), skor = {}, maks = {};
     const kat = kategori_(soal);
     kat.forEach(k => { skor[k.kode] = 0; maks[k.kode] = 0; });
     soal.forEach(q => {
@@ -605,14 +654,36 @@ function selesai(sid, jawab) {
       return [q.id, o ? o.label : '', q.options.filter(x => x.score === maks).map(x => x.label).join(','), o ? o.score : 0, q.category];
     }));
     const p = st.semester ? st : aktif_() || {};
-    tambah_('Hasil', Object.assign({Semester: p.semester || '', 'Tahun Akademik': p.tahun || '', username: s.u, nama: s.nama, kelas: kelasDari_(s.npm, mhsAktif_()), dijawab: soal.filter(q => st.jawab[q.id]).length, kosong: soal.map((q, i) => st.jawab[q.id] ? '' : i + 1).filter(Boolean).join(',') || '-', mulai: jam(st.mulai), selesai: jam(kini), waktu: jam(kini),
-      durasi, total, status, SKD: status, jawaban, npm: s.npm, matakuliah: [...new Set(soal.map(q => q.category).filter(Boolean))].join(', ')}));
-    props_().deleteProperty('u_' + s.u);
-  });
+    tambah_('Hasil', Object.assign({Semester: p.semester || '', 'Tahun Akademik': p.tahun || '', username: u, nama, kelas: kelasDari_(npm, mhsAktif_()), dijawab: soal.filter(q => st.jawab[q.id]).length, kosong: soal.map((q, i) => st.jawab[q.id] ? '' : i + 1).filter(Boolean).join(',') || '-', mulai: jam(st.mulai), selesai: jam(kini), waktu: jam(kini),
+      durasi, total, status, SKD: status, jawaban, npm: npm, matakuliah: [...new Set(soal.map(q => q.category).filter(Boolean))].join(', ') || st.mk || ''}));
+    props_().deleteProperty('u_' + u);
+}
+
+// Ujian yang waktunya habis (halaman ditutup, HP mati, internet putus) tetap dianggap diikuti.
+// Dinilai dari jawaban yang sempat tersimpan; tanpa jawaban nilainya 0.
+function kirimKedaluwarsa_() {
+  const lewat = () => {
+    const semua = props_().getProperties(), batas = Date.now() - 15000;
+    return Object.keys(semua).filter(k => k.indexOf('u_') === 0 && JSON.parse(semua[k]).akhir < batas);
+  };
+  if (!lewat().length) return;
+  kunci_(() => lewat().forEach(k => {   // dibaca ulang di dalam kunci agar tidak tercatat dua kali
+    try { kirimHasil_(k.slice(2), JSON.parse(props_().getProperty(k))); }
+    catch (err) { console.error(k + ': ' + err); }
+  }));
+}
+function tutupOtomatis() { kirimKedaluwarsa_(); }
+
+// Jalankan SATU KALI dari editor: memeriksa ujian yang habis waktu setiap 5 menit
+function pasangPemicu() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'tutupOtomatis')
+    .forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('tutupOtomatis').timeBased().everyMinutes(5).create();
 }
 
 /* ---------- admin ---------- */
 function dataAdmin(sid) {
+  kirimKedaluwarsa_();
   const s = sesi_(sid, 'kelola'), izin = s.izin, c = cfg_(), admin = s.peran === 'admin';
   const soal = soalMilik_(soal_(), s), hasil = hasilUntuk_(s);
   const akun = tabel_('Users').rows.map(r => ({username: r.get('username'), nama: r.get('nama'), npm: r.get('nidn/npm'),
@@ -633,7 +704,7 @@ function dataAdmin(sid) {
     daftarNpm: izin.mahasiswa ? akunMhs.filter(a => a.npm).map(a => ({npm: a.npm, nama: a.nama})) : [],
     peran: s.peran, saya: s.u, izin, periode: periode_(), akun: {nama: s.nama, npm: s.npm, peran: s.peran},
     settings: {name: c.nama_ujian, description: c.deskripsi, duration: Number(c.menit), code: izin.pengaturan ? c.kode : '',
-      isActive: c.status === 'AKTIF', register: c.daftar === 'BUKA', categories: kategori_(soal)},
+      isActive: c.status === 'AKTIF', register: c.daftar === 'BUKA', categories: kategori_(soal), paket: izin.pengaturan ? paket_(c) : {}},
     participants: admin ? akunMhs.length : new Set(mhsSaya.map(m => m.npm)).size,
     totalQuestions: soal.length,
     avgScore: hasil.length ? Math.round(hasil.reduce((t, r) => t + r.totalScore, 0) / hasil.length) : 0,
@@ -876,6 +947,14 @@ function simpanPengaturan(sid, f) {
     atur_('kode', String(f.code).trim(), s.u);
     atur_('daftar', f.register ? 'BUKA' : 'TUTUP', s.u);
     if (Array.isArray(f.matakuliah)) bukaMk_(s, f.matakuliah);
+    if (f.paket) {
+      const paket = paket_();   // matakuliah lain tidak diubah
+      Object.keys(f.paket).forEach(mk => {
+        const p = f.paket[mk], n = Math.floor(Number(p.n));
+        if (n >= 1) paket[rapi_(mk)] = {n, seed: String(p.seed || ''), acak: !!p.acak};
+      });
+      atur_('paket_soal', JSON.stringify(paket), s.u);
+    }
   });
   return dataAdmin(sid);
 }
@@ -901,6 +980,7 @@ function berjalan_() {
 
 // data halaman Live Sesi Ujian
 function dataLive(sid) {
+  kirimKedaluwarsa_();
   const s = sesi_(sid, 'hasil'), admin = s.peran === 'admin';
   const jalan = berjalan_(), soal = soal_(), mhs = mhsAktif_(), users = tabel_('Users').rows;
   const sedang = [];
@@ -1019,6 +1099,15 @@ function hapusSoal(sid, id) {
   return dataAdmin(sid);
 }
 
+// hapus banyak soal sekaligus; hanya soal milik sendiri (Admin: semua)
+function hapusBanyakSoal(sid, ids) {
+  const s = sesi_(sid, 'bank_soal');
+  kunci_(() => soalMilik_(soal_(), s).filter(q => ids.indexOf(q.id) >= 0)
+    .sort((a, b) => b.baris - a.baris)   // dari bawah agar nomor baris tidak bergeser
+    .forEach(q => sheet_('Soal').deleteRow(q.baris)));
+  return dataAdmin(sid);
+}
+
 // Jalankan SATU KALI dari editor: soal lama yang belum punya pemilik diberikan ke satu dosen
 function isiAkunSoal() {
   const USERNAME = '';   // isi username dosen pemilik soal lama
@@ -1032,11 +1121,13 @@ function isiAkunSoal() {
 
 // hasil semester aktif, dilengkapi NPM dan kelas
 function dataHasil(sid) {
+  kirimKedaluwarsa_();
   return hasilUntuk_(sesi_(sid, 'hasil'));
 }
 
 // rincian soal, jawaban, kunci, dan skor milik satu mahasiswa
 function detailHasil(sid, username, mk0) {
+  kirimKedaluwarsa_();
   const s = sesi_(sid, 'hasil');
   if (!hasilUntuk_(s).some(r => r.username === username)) return {rekam: false, daftar: []};
   const mk = s.peran === 'admin' ? null : mkDiampu_(s, akun_(username) ? akun_(username).get('nidn/npm') : '', mhsAktif_());

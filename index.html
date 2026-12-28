@@ -318,11 +318,8 @@
 
     <!-- Layar Loading -->
     <div id="loading" role="status" aria-live="polite" class="fixed inset-0 z-[100] hidden flex-col items-center justify-center gap-3 bg-slate-900/60 backdrop-blur-sm">
-        <div id="loading-cincin" class="w-24 h-24 rounded-full flex items-center justify-center" style="background:conic-gradient(#34d399 0%, rgba(255,255,255,.25) 0)">
-            <div class="w-20 h-20 rounded-full bg-slate-900 flex items-center justify-center"><span id="loading-persen" class="text-white font-extrabold text-xl tabular-nums">0%</span></div>
-        </div>
+        <span class="w-14 h-14 rounded-full border-4 border-white/30 border-t-white animate-spin"></span>
         <p id="loading-teks" class="text-white font-bold text-sm">Memuat…</p>
-        <div class="w-56 h-2 rounded-full bg-white/25 overflow-hidden" aria-hidden="true"><div id="loading-bar" class="h-full rounded-full bg-emerald-400" style="width:0%"></div></div>
     </div>
 
     <!-- Custom Modal Container -->
@@ -1137,42 +1134,24 @@
         let busy = 0;
         // Loading tampil minimal LAMA_LOADING milidetik; ubah ke 0 agar hilang begitu proses selesai
         const LAMA_LOADING = 3000;
-        let loadingMulai = 0, loadingTimer = null, loadingPersen = 0;
-        function pasangPersen(nilai) {
-            loadingPersen = nilai;
-            const p = Math.floor(nilai) + '%';
-            document.getElementById('loading-persen').textContent = p;
-            document.getElementById('loading-bar').style.width = p;
-            document.getElementById('loading-cincin').style.background = `conic-gradient(#34d399 ${p}, rgba(255,255,255,.25) 0)`;
-        }
+        let loadingMulai = 0, loadingTimer = null;
         function tampilLoading(teks) {
             const el = document.getElementById('loading');
-            clearInterval(loadingTimer);
+            clearTimeout(loadingTimer);
             if (el.classList.contains('hidden')) {
                 loadingMulai = Date.now();
-                pasangPersen(0);
                 el.classList.replace('hidden', 'flex');
                 if (document.activeElement) document.activeElement.blur();
             }
             document.getElementById('loading-teks').textContent = teks || 'Memuat…';
-            // lama proses server tidak diketahui: naik makin pelan dan berhenti di 95% sampai selesai
-            loadingTimer = setInterval(() => pasangPersen(Math.max(loadingPersen, loadingPersen + (95 - loadingPersen) * 0.05)), 100);
         }
         function selesaiLoading() {
-            clearInterval(loadingTimer);
-            const awal = loadingPersen, mulai = Date.now();
-            const lama = Math.max(400, LAMA_LOADING - (mulai - loadingMulai));
-            loadingTimer = setInterval(() => {
-                const bagian = Math.min(1, (Date.now() - mulai) / lama);
-                pasangPersen(awal + (100 - awal) * bagian);
-                if (bagian < 1) return;
-                clearInterval(loadingTimer);   // 100% terlihat sebentar sebelum ditutup
-                loadingTimer = setTimeout(() => document.getElementById('loading').classList.replace('flex', 'hidden'), 250);
-            }, 50);
+            clearTimeout(loadingTimer);
+            loadingTimer = setTimeout(() => document.getElementById('loading').classList.replace('flex', 'hidden'),
+                Math.max(0, LAMA_LOADING - (Date.now() - loadingMulai)));
         }
         function teksLoading(nama) {
-            if (/^(ubah|update|kodeBaru)/.test(nama)) return 'Memperbarui…';
-            if (/^(simpan|tambah|impor|atur|daftar$)/.test(nama)) return 'Menyimpan…';
+            if (/^(simpan|tambah|impor|atur|ubah|kodeBaru|daftar$)/.test(nama)) return 'Menyimpan…';
             if (/^(hapus|reset)/.test(nama)) return 'Menghapus…';
             return { login: 'Sedang masuk…', selesai: 'Mengirim jawaban…', mulai: 'Menyiapkan ujian…' }[nama] || 'Memuat…';
         }
@@ -2243,42 +2222,22 @@
         const SIMPAN_DPNA = 'dpna_isian';
         const bacaIsian = () => { try { return JSON.parse(localStorage.getItem(SIMPAN_DPNA)) || {}; } catch (err) { return {}; } };
 
-        // peserta yang sudah ujian, dikelompokkan per matakuliah, kelas, dan prodi ('-' = belum diisi)
-        const kelasHasil = r => daftarKelas(r).length ? daftarKelas(r) : ['-'];
-        const prodiHasil = r => prodiDari(r.npm) ? prodiDari(r.npm).split(', ') : ['-'];
-        const pesertaDpna = (mk, kelas, prodi) => db.results.filter(r => r.categoryScores[mk] !== undefined &&
-            (kelas === undefined || kelasHasil(r).includes(kelas)) && (prodi === undefined || prodiHasil(r).includes(prodi)));
-
-        // pilihan Kelas mengikuti Matakuliah, pilihan Prodi mengikuti keduanya
-        function isiPilihanDpna(kelasAwal, prodiAwal) {
-            const mk = document.getElementById('dp-mk').value;
-            const isi = (id, daftar, kini, hitung) => {
-                const el = document.getElementById(id), pilih = daftar.includes(kini) ? kini : daftar[0];
-                el.innerHTML = daftar.map(v => `<option value="${esc(v)}">${v === '-' ? '(Belum diisi)' : esc(v)} (${hitung(v)} peserta)</option>`).join('');
-                el.value = pilih;
-                return pilih;
-            };
-            const kelas = isi('dp-kelas', [...new Set(pesertaDpna(mk).flatMap(kelasHasil))].sort(),
-                kelasAwal || document.getElementById('dp-kelas').value, v => pesertaDpna(mk, v).length);
-            isi('dp-prodi', [...new Set(pesertaDpna(mk, kelas).flatMap(prodiHasil))].sort(),
-                prodiAwal || document.getElementById('dp-prodi').value, v => pesertaDpna(mk, kelas, v).length);
-        }
-
-        async function cetakHasil() {
-            db.results = await call('dataHasil', sid);   // data terbaru sebelum dicetak
-            renderAdminResults();
+        function cetakHasil() {
             // DPNA hanya memakai data Peserta & Hasil
             const daftarMk = [...new Set(db.results.flatMap(r => Object.keys(r.categoryScores)).filter(Boolean))].sort();
-            if (!daftarMk.length) { showToast('Belum ada peserta yang mengikuti ujian.', 'warning'); return; }
-            const lama = bacaIsian();
+            if (!daftarMk.length) { showToast('Tidak ada data untuk dicetak.', 'warning'); return; }
+            const daftarKls = [...new Set(db.results.flatMap(daftarKelas).filter(Boolean))].sort();
+            const lama = bacaIsian(), kelasKini = document.getElementById('hasil-kelas').value || lama.kelas;
             const input = 'block w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 text-sm';
             const pilihan = (id, label, daftar, kini) => `<label class="block text-xs font-semibold">${label}<select id="${id}" class="${input}">${daftar.map(v => `<option ${v === kini ? 'selected' : ''} value="${esc(v)}">${esc(v)}</option>`).join('')}</select></label>`;
             const isian = (id, label, nilai, tipe = 'text') => `<label class="block text-xs font-semibold">${label}<input id="${id}" type="${tipe}" value="${esc(nilai || '')}" class="${input}"></label>`;
+            const daftarProdi = daftarProdiData();
+            const prodiKini = [document.getElementById('hasil-prodi').value, lama.prodi].find(p => daftarProdi.includes(p)) || daftarProdi[0];
             openModal(`<form id="form-dpna" class="p-6 space-y-3 max-h-[90vh] overflow-y-auto">
                 <h3 class="text-lg font-bold text-navy-900">Cetak DPNA (F4)</h3>
                 ${pilihan('dp-mk', 'Mata kuliah', daftarMk, lama.mk)}
-                ${pilihan('dp-kelas', 'Kelas', [], '')}
-                ${pilihan('dp-prodi', 'Prodi', [], '')}
+                ${pilihan('dp-kelas', 'Kelas', daftarKls.length ? daftarKls : ['01'], kelasKini)}
+                ${pilihan('dp-prodi', 'Prodi', daftarProdi.length ? daftarProdi : [''], prodiKini)}
                 ${isian('dp-dosen', 'Nama dosen', lama.dosen || document.querySelector('.js-nama').textContent)}
                 ${isian('dp-kota', 'Tempat tanda tangan', lama.kota || 'Gleegapui')}
                 ${isian('dp-tanggal', 'Tanggal ujian', new Date().toLocaleDateString('en-CA'), 'date')}
@@ -2287,8 +2246,6 @@
                     <button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-200 text-slate-700 font-bold text-sm">Batal</button>
                     <button type="submit" class="flex-1 py-2.5 rounded-xl bg-royal-600 text-white font-bold text-sm">Lihat / Cetak</button>
                 </div></form>`);
-            isiPilihanDpna(document.getElementById('hasil-kelas').value || lama.kelas, document.getElementById('hasil-prodi').value || lama.prodi);
-            document.getElementById('dp-mk').onchange = document.getElementById('dp-kelas').onchange = () => isiPilihanDpna();
             document.getElementById('form-dpna').addEventListener('submit', e => {
                 e.preventDefault();
                 const f = {};
@@ -2308,7 +2265,10 @@
         function tulisDpna(f) {
             const batas = f.batas.split(',').map(Number);
             if (batas.length !== 4 || batas.some(n => !Number.isFinite(n))) { showToast('Isi 4 batas nilai, contoh 80,70,60,50.', 'warning'); return; }
-            const data = pesertaDpna(f.mk, f.kelas, f.prodi)
+            const sama = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+            // prodi yang belum diisi tetap ikut dicetak
+            const data = db.results.filter(r => daftarKelas(r).includes(f.kelas) && r.categoryScores[f.mk] !== undefined &&
+                    (!prodiDari(r.npm) || prodiDari(r.npm).split(', ').some(p => sama(p, f.prodi))))
                 .map(r => ({ npm: r.npm, nama: r.name, r }))
                 .sort((a, b) => String(a.npm).localeCompare(String(b.npm), 'id', { numeric: true }));
             if (!data.length) { showToast('Belum ada hasil ujian untuk mata kuliah, kelas, dan prodi ini.', 'warning'); return; }
@@ -2329,7 +2289,7 @@
                     <h1>DAFTAR PESERTA UJIAN DAN NILAI AKHIR (DPNA)</h1>
                     <div class="kepala">
                         ${info([['MATA KULIAH', besar(f.mk)], ['KOORD.PEND/DOSEN', besar(f.dosen)], ['TANGGAL UJIAN', tanggal]])}
-                        ${info([['KELAS', f.kelas === '-' ? '' : esc(f.kelas)], ['SEMESTER', esc(periode)], ['PRODI', f.prodi === '-' ? '' : besar(f.prodi)], ['Halaman', p + 1]])}
+                        ${info([['KELAS', esc(f.kelas)], ['SEMESTER', esc(periode)], ['PRODI', besar(f.prodi)], ['Halaman', p + 1]])}
                     </div>
                     <table class="nilai">
                         <colgroup><col style="width:8%"><col style="width:19%"><col><col style="width:10%"><col style="width:22%"></colgroup>

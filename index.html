@@ -472,6 +472,9 @@
                 <button onclick="switchAdminTab('live')" id="admin-tab-live" class="admin-nav-btn flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition whitespace-nowrap">
                     <i class="fa-solid fa-tower-broadcast w-5 text-center"></i> Live Sesi Ujian
                 </button>
+                <button onclick="switchAdminTab('status')" id="admin-tab-status" class="admin-nav-btn flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition whitespace-nowrap">
+                    <i class="fa-solid fa-user-check w-5 text-center"></i> Cek Status
+                </button>
                 <button onclick="switchAdminTab('semester')" id="admin-tab-semester" class="admin-nav-btn flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition whitespace-nowrap">
                     <i class="fa-solid fa-calendar-days w-5 text-center"></i> Set Semester
                 </button>
@@ -672,6 +675,7 @@
                             <select id="filter-category" onchange="renderAdminQuestions()" class="px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-royal-500">
                                 <option value="ALL">Semua Matakuliah</option>
                             </select>
+                            <select id="filter-ujian" onchange="renderAdminQuestions()" aria-label="Nama Ujian" class="px-3 py-2 rounded-xl border border-slate-200 text-sm"><option value="">Semua ujian</option><option>Quis</option><option>Tugas</option><option>Ujian Tengah Semester</option><option>Ujian Akhir Semester</option></select>
                         </div>
                         <div class="flex flex-wrap gap-2">
                         <button onclick="openUploadModal()" class="px-4 py-2.5 rounded-xl bg-royal-600 hover:bg-royal-700 text-white font-bold text-sm flex items-center gap-2 shadow-sm"><i class="fa-solid fa-file-arrow-up"></i> Upload Bank Soal</button>
@@ -779,9 +783,20 @@
                 </section>
 
                 <!-- Tab: Peserta & Hasil -->
+                <section id="admin-section-status" class="hidden space-y-4 fade-in">
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-wrap gap-3">
+                        <select id="st-semester" onchange="tampilStatus()" aria-label="Semester" class="px-3 py-2 rounded-xl border border-slate-200 text-sm"></select>
+                        <select id="st-tahun" onchange="tampilStatus()" aria-label="Tahun Akademik" class="px-3 py-2 rounded-xl border border-slate-200 text-sm"></select>
+                        <input id="st-cari" oninput="tampilStatus()" placeholder="Cari nama atau NPM" class="px-3 py-2 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                    <div id="st-daftar" class="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100 text-sm"></div>
+                </section>
                 <section id="admin-section-results" class="hidden space-y-5 fade-in">
                     <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
                         <h3 class="text-sm font-bold text-navy-900">Daftar Hasil Ujian Peserta</h3>
+                        <select id="hasil-ujian" onchange="renderAdminResults()" aria-label="Nama Ujian" class="px-3 py-2 rounded-xl border border-slate-200 text-sm"><option value="">Semua ujian</option><option>Quis</option><option>Tugas</option><option>Ujian Tengah Semester</option><option>Ujian Akhir Semester</option></select>
+                        <select id="hasil-semester" onchange="renderAdminResults()" aria-label="Semester" class="px-3 py-2 rounded-xl border border-slate-200 text-sm"></select>
+                        <select id="hasil-tahun" onchange="renderAdminResults()" aria-label="Tahun Akademik" class="px-3 py-2 rounded-xl border border-slate-200 text-sm"></select>
                         <select id="hasil-kelas" onchange="renderAdminResults()" aria-label="Kelas" class="px-3 py-2 rounded-xl border border-slate-200 text-sm"></select>
                         <select id="hasil-prodi" onchange="renderAdminResults()" aria-label="Prodi" class="px-3 py-2 rounded-xl border border-slate-200 text-sm"></select>
                         <select id="hasil-urut" onchange="renderAdminResults()" aria-label="Urutkan" class="px-3 py-2 rounded-xl border border-slate-200 text-sm"><option value="tinggi">Skor tertinggi</option><option value="rendah">Skor terendah</option></select>
@@ -1540,13 +1555,13 @@
             switchAdminTab(allowedTabs().includes(adminTab) ? adminTab : allowedTabs()[0]);
         }
 
-        const TAB_IZIN = { dashboard: 'dashboard', settings: 'pengaturan', questions: 'bank_soal', matakuliah: 'matakuliah', students: 'mahasiswa', results: 'hasil', live: 'hasil', semester: 'semester', accounts: 'akun' };
+        const TAB_IZIN = { dashboard: 'dashboard', settings: 'pengaturan', questions: 'bank_soal', matakuliah: 'matakuliah', students: 'mahasiswa', results: 'hasil', live: 'hasil', status: 'hasil', semester: 'semester', accounts: 'akun' };
         const ROLE_NAMA = { admin: 'Administrator', dosen: 'Dosen', mahasiswa: 'Mahasiswa' };
         const allowedTabs = () => Object.keys(TAB_IZIN).filter(t => db.izin[TAB_IZIN[t]]);
         function applyMenu() {
             Object.keys(TAB_IZIN).forEach(t => document.getElementById('admin-tab-' + t).style.display = db.izin[TAB_IZIN[t]] ? '' : 'none');
             const ikon = { settings: ['fa-sliders', 'Pengaturan'], questions: ['fa-book-open', 'Bank Soal'], matakuliah: ['fa-book', 'Matakuliah'], students: ['fa-user-graduate', 'Mahasiswa'],
-                results: ['fa-users', 'Hasil'], live: ['fa-tower-broadcast', 'Live Ujian'], semester: ['fa-calendar-days', 'Semester'], accounts: ['fa-user-gear', 'Akun'] };
+                results: ['fa-users', 'Hasil'], status: ['fa-user-check', 'Cek Status'], live: ['fa-tower-broadcast', 'Live Ujian'], semester: ['fa-calendar-days', 'Semester'], accounts: ['fa-user-gear', 'Akun'] };
             const petak = (i, l, f) => `<button class="petak" onclick="${f}"><i class="fa-solid ${i}"></i>${l}</button>`;
             document.getElementById('admin-menu').innerHTML = allowedTabs().filter(t => ikon[t]).map(t => petak(ikon[t][0], ikon[t][1], `switchAdminTab('${t}')`)).join('') +
                 petak('fa-right-from-bracket', 'Keluar', 'tanyaLogout()');
@@ -1575,6 +1590,7 @@
                 students: 'Data Mahasiswa',
                 results: 'Data Peserta & Hasil Ujian',
                 live: 'Live Sesi Ujian',
+                status: 'Cek Status Mahasiswa',
                 semester: 'Set Semester',
                 accounts: 'Administrasi Akun'
             };
@@ -1594,6 +1610,7 @@
             updateAdminHeaderStatus();
             if (tab === 'dashboard') renderAdminDashboard();
             if (tab === 'settings') { renderAdminSettings(); }
+            if (tab === 'status') muatStatus();
             if (tab === 'matakuliah') { isiMk(); renderMk(); }
             if (tab === 'live') mulaiLive(); else hentiLive();
             clearInterval(hasilTimer);
@@ -1824,7 +1841,10 @@
           return (h ^ (h >>> 16)) >>> 0;
         }
         const namaDipilih = () => [...new Set(mkDipilih().map(m => m.nama))];
-        const bankMk = n => db.questions.filter(q => rapi(q.category) === rapi(n));
+        // soal semester aktif untuk satu matakuliah dan nama ujian (soal tanpa label berlaku untuk semua)
+        const bankMk = (n, ujian = document.getElementById('set-name').value) => db.questions.filter(q => rapi(q.category) === rapi(n)
+            && (!q.ujian || q.ujian === ujian) && (!q.semester || q.semester + ', ' + q.tahun === db.periode));
+        document.getElementById('set-name').addEventListener('change', () => tampilJumlah());
         const pakaiAcak = () => document.getElementById('set-acak').checked;
         // paket berlaku hanya jika jumlahnya sama dengan yang sedang diisi
         const sudahGenerate = n => { const p = drafPaket[rapi(n)]; return !!(p && p.seed && p.n === Number(isianJumlah[rapi(n)])); };
@@ -1931,6 +1951,57 @@
             showToast('Pengaturan ujian berhasil disimpan!', 'success');
         });
 
+        // ----- filter periode dan Cek Status -----
+        // isi pilihan semester/tahun; pertama kali memakai periode aktif
+        function isiPeriode(awalan, data) {
+            const aktif = String(db.periode || '').split(', ');
+            [['semester', 'Semua semester', aktif[0]], ['tahun', 'Semua tahun', aktif[1]]].forEach(([k, semua, kini]) => {
+                const el = document.getElementById(awalan + '-' + k);
+                const nilai = [...new Set(data.map(d => d[k]).concat(kini).filter(Boolean))].sort();
+                const pilih = el.options.length ? el.value : kini || '';
+                el.innerHTML = `<option value="">${semua}</option>` + nilai.map(v => `<option>${esc(v)}</option>`).join('');
+                el.value = nilai.includes(pilih) ? pilih : '';
+            });
+        }
+        const cocok = (awalan, d) => ['semester', 'tahun'].every(k => {
+            const v = document.getElementById(awalan + '-' + k).value;
+            return !v || d[k] === v;
+        });
+        const hasilPeriode = () => db.results.filter(r => cocok('hasil', r) &&
+            (!document.getElementById('hasil-ujian').value || r.ujian === document.getElementById('hasil-ujian').value));
+
+        let dataStatus = [];
+        async function muatStatus() {
+            document.getElementById('st-daftar').innerHTML = '<p class="p-4 text-slate-400">Memuat…</p>';
+            dataStatus = await call('cekStatus', sid);
+            isiPeriode('st', dataStatus);
+            tampilStatus();
+        }
+        function tampilStatus() {
+            const cari = document.getElementById('st-cari').value.toLowerCase(), peta = new Map();
+            dataStatus.filter(m => cocok('st', m) && (m.nama + ' ' + m.npm).toLowerCase().includes(cari))
+                .forEach(m => peta.set(m.npm, (peta.get(m.npm) || []).concat(m)));
+            document.getElementById('st-daftar').innerHTML = [...peta].map(([npm, d]) => {
+                const sudah = d.filter(m => m.nilai.length).length;
+                return `<button type="button" data-npm="${esc(npm)}" onclick="detailStatus(this.dataset.npm)" class="w-full text-left px-4 py-3 flex justify-between gap-3 hover:bg-slate-50">
+                    <span><b class="text-navy-900">${esc(d[0].nama)}</b><small class="block text-slate-500">${esc(npm)}, ${esc(d[0].prodi || '-')}</small></span>
+                    <span class="text-xs font-bold ${sudah === d.length ? 'text-emerald-600' : 'text-amber-700'}">${sudah} dari ${d.length} matakuliah sudah diuji</span></button>`;
+            }).join('') || '<p class="p-4 text-slate-400">Tidak ada mahasiswa pada pilihan ini.</p>';
+        }
+        // semua data satu mahasiswa, di semua semester
+        function detailStatus(npm) {
+            const d = dataStatus.filter(m => m.npm === npm);
+            openModal(`<div class="p-6 max-h-[90vh] overflow-y-auto text-sm">
+                <h3 class="font-bold text-navy-900">${esc(d[0].nama)}</h3><p class="text-slate-500 mb-3">NPM ${esc(npm)}</p>
+                ${d.map(m => `<div class="border border-slate-200 rounded-xl p-3 mb-2">
+                    <b>${esc(m.matakuliah)}</b>
+                    <div class="text-xs text-slate-500">${esc(m.semester + ' ' + m.tahun)}, Kelas ${esc(m.kelas || '-')}, ${esc(m.sks || '-')} SKS, ${esc(m.prodi || '-')}, ${esc(m.status)}</div>
+                    ${m.nilai.map(n => `<div class="flex justify-between gap-2 mt-2"><span>${esc(n.ujian || 'Ujian')}<small class="block text-slate-500">${esc(n.mulai)}, ${esc(n.durasi)}</small></span>
+                        <b class="${n.lulus ? 'text-emerald-600' : 'text-rose-600'}">${n.skor} ${n.lulus ? 'Lulus' : 'Tidak lulus'}</b></div>`).join('') || '<div class="mt-2 text-amber-700">Belum ujian</div>'}
+                </div>`).join('')}
+                <button type="button" onclick="closeModal()" class="w-full mt-2 py-2.5 rounded-xl bg-royal-600 text-white font-bold">Tutup</button></div>`);
+        }
+
         // Bank Soal
         function populateCategoryFilter() {
             const sel = document.getElementById('filter-category');
@@ -1942,7 +2013,8 @@
 
         function renderAdminQuestions() {
             const filter = document.getElementById('filter-category').value;
-            const list = filter === 'ALL' ? db.questions : db.questions.filter(q => q.category === filter);
+            const ujian = document.getElementById('filter-ujian').value;
+            const list = db.questions.filter(q => (filter === 'ALL' || q.category === filter) && (!ujian || q.ujian === ujian));
             const tbody = document.getElementById('admin-questions-tbody');
             if (!list.length) {
                 tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">Belum ada soal pada matakuliah ini.</td></tr>`;
@@ -1950,7 +2022,7 @@
             }
             tbody.innerHTML = list.map((q, idx) => {
                 // skor = 100 / jumlah soal diujikan; sebelum diatur, dipakai jumlah soal di bank
-                const bank = bankMk(q.category).length;
+                const bank = bankMk(q.category, q.ujian || (db.settings || {}).name).length || 1;
                 const paket = ((db.settings || {}).paket || {})[rapi(q.category)];
                 const n = paket && paket.n <= bank ? paket.n : bank;
                 const skor = (Math.round(10000 / n) / 100).toLocaleString('id-ID');
@@ -1958,7 +2030,7 @@
                 return `
                     <tr class="hover:bg-slate-50 transition">
                         <td class="px-4 py-3 text-center font-semibold text-slate-500">${idx + 1}</td>
-                        <td class="px-4 py-3"><span class="px-2.5 py-1 rounded-full bg-blue-50 text-royal-700 text-xs font-bold">${esc(q.category)}</span>${db.peran === 'admin' ? `<div class="text-[11px] text-slate-500 mt-1">${esc(q.akun || 'Umum')}</div>` : ''}</td>
+                        <td class="px-4 py-3"><span class="px-2.5 py-1 rounded-full bg-blue-50 text-royal-700 text-xs font-bold">${esc(q.category)}</span><div class="text-[11px] text-slate-500 mt-1">${esc(q.ujian || 'Semua ujian')}${q.semester ? ', ' + esc(q.semester + ' ' + q.tahun) : ''}</div>${db.peran === 'admin' ? `<div class="text-[11px] text-slate-500 mt-1">${esc(q.akun || 'Umum')}</div>` : ''}</td>
                         <td class="px-4 py-3 text-slate-800 max-w-md"><div class="line-clamp-2">${esc(q.text)}</div></td>
                         <td class="px-4 py-3 text-center font-bold text-emerald-600">${skor}<div class="text-[11px] font-normal text-slate-500 whitespace-nowrap">× ${n} soal ${tanda} 100</div></td>
                         <td class="px-4 py-3 text-center">
@@ -2023,6 +2095,7 @@
                 e.preventDefault();
                 const data = {
                     id: q ? q.id : null,
+                    ujian: q ? q.ujian : document.getElementById('filter-ujian').value,
                     category: document.getElementById('q-category').value === '__lain' ? document.getElementById('q-mk-lain').value.trim() : document.getElementById('q-category').value,
                     text: document.getElementById('q-text').value.trim(),
                     options: ['A', 'B', 'C', 'D', 'E'].map((label, i) => ({
@@ -2261,7 +2334,7 @@
             const kelas = document.getElementById('hasil-kelas').value, urut = document.getElementById('hasil-urut').value;
             const teks = (a, b) => String(a || '').localeCompare(String(b || ''), 'id', { numeric: true });
             const prodi = document.getElementById('hasil-prodi').value;
-            return db.results.filter(r => (!kelas || daftarKelas(r).includes(kelas)) && (!prodi || prodiDari(r.npm).split(', ').includes(prodi))).sort((a, b) =>
+            return hasilPeriode().filter(r => (!kelas || daftarKelas(r).includes(kelas)) && (!prodi || prodiDari(r.npm).split(', ').includes(prodi))).sort((a, b) =>
                 urut === 'tinggi' ? b.totalScore - a.totalScore : urut === 'rendah' ? a.totalScore - b.totalScore :
                 urut === 'npm' ? teks(a.npm, b.npm) : urut === 'kelas' ? teks(a.kelas, b.kelas) || teks(a.name, b.name) : teks(a.name, b.name));
         }
@@ -2316,7 +2389,7 @@
             if (batas.length !== 4 || batas.some(n => !Number.isFinite(n))) { showToast('Isi 4 batas nilai, contoh 80,70,60,50.', 'warning'); return; }
             const sama = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
             // prodi yang belum diisi tetap ikut dicetak
-            const data = db.results.filter(r => daftarKelas(r).includes(f.kelas) && r.categoryScores[f.mk] !== undefined &&
+            const data = hasilPeriode().filter(r => daftarKelas(r).includes(f.kelas) && r.categoryScores[f.mk] !== undefined &&
                     (!prodiDari(r.npm) || prodiDari(r.npm).split(', ').some(p => sama(p, f.prodi))))
                 .map(r => ({ npm: r.npm, nama: r.name, r }))
                 .sort((a, b) => String(a.npm).localeCompare(String(b.npm), 'id', { numeric: true }));
@@ -2385,6 +2458,7 @@
             const semuaProdi = daftarProdiData();
             pp.innerHTML = '<option value="">Semua prodi</option>' + semuaProdi.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
             pp.value = semuaProdi.includes(ppKini) ? ppKini : '';
+            isiPeriode('hasil', db.results);
             const data = hasilTampil();
             if (!data.length) {
                 tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Belum ada hasil ujian peserta.</td></tr>`;
@@ -2392,7 +2466,7 @@
             }
             tbody.innerHTML = data.map(r => {
                 const i = db.results.indexOf(r);
-                const detail = `<span class="text-xs text-slate-600">${esc(mkHasil(r))}</span>`;
+                const detail = `<span class="text-xs text-slate-600">${esc(mkHasil(r))}<br>${esc(r.ujian || '-')}<br>${esc(r.semester + ' ' + r.tahun)}</span>`;
                 return `
                     <tr class="hover:bg-slate-50 transition">
                         <td class="px-4 py-3">
@@ -2413,7 +2487,7 @@
                             <button onclick="lihatDetail(${i})" class="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-royal-700 text-xs font-bold border border-blue-200">
                                 Detail
                             </button>
-                            <button onclick="resetUserResult(${i})" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold border border-amber-200">
+                            <button onclick="resetUserResult(${i})" ${r.semester + ', ' + r.tahun === db.periode ? '' : 'hidden'} class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold border border-amber-200">
                                 Reset
                             </button>
                         </td>
@@ -2440,7 +2514,7 @@
 
         async function lihatDetail(i) {
             const r = db.results[i];
-            const hasil = await call('detailHasil', sid, r.username, r.matakuliah), d = hasil.daftar;
+            const hasil = await call('detailHasil', sid, r.username, r.matakuliah, r.semester, r.tahun), d = hasil.daftar;
             const opsi = (huruf, teks) => huruf ? esc(huruf + '. ' + teks) : (hasil.rekam ? 'Tidak dijawab' : 'Tidak terekam');
             const benar = d.filter(s => s.skor > 0).length, kosong = d.filter(s => !s.jawab).length;
             const kotak = [['Total skor', r.totalScore], ['Jumlah soal', d.length], ['Mendapat skor', hasil.rekam ? benar : '-'], ['Tidak dijawab', hasil.rekam ? kosong : '-']];
@@ -2476,8 +2550,8 @@
 
         function exportResultsCSV() {
             if (!db.results.length) { showToast('Tidak ada data untuk diexport.', 'warning'); return; }
-            const headers = ['Nama', 'NPM', 'Kelas', 'Prodi', 'Waktu Mulai', 'Waktu Selesai', 'Durasi', 'Matakuliah', 'Skor', 'Status'];
-            const rows = hasilTampil().map(r => [r.name, r.npm || '', r.kelas || '', prodiDari(r.npm), r.startTime, r.endTime, r.duration, mkHasil(r), r.totalScore, r.passed ? 'LULUS' : 'TIDAK LULUS']);
+            const headers = ['Nama', 'NPM', 'Kelas', 'Prodi', 'Waktu Mulai', 'Waktu Selesai', 'Durasi', 'Matakuliah', 'Skor', 'Status', 'Nama Ujian', 'Semester', 'Tahun Akademik'];
+            const rows = hasilTampil().map(r => [r.name, r.npm || '', r.kelas || '', prodiDari(r.npm), r.startTime, r.endTime, r.duration, mkHasil(r), r.totalScore, r.passed ? 'LULUS' : 'TIDAK LULUS', r.ujian || '', r.semester, r.tahun]);
             const csv = [headers, ...rows].map(e => e.map(v => `"${String(v).replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`).join(',')).join('\n');
             const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
@@ -3170,7 +3244,8 @@
         }
 
         async function imporDraf() {
-            const kirim = siapImpor().map(q => ({ category: q.category, text: q.text, options: q.options }));
+            const ujian = document.getElementById('filter-ujian').value;
+            const kirim = siapImpor().map(q => ({ ujian, category: q.category, text: q.text, options: q.options }));
             if (!kirim.length) { showToast('Pilih matakuliah dan pastikan ada soal yang lengkap.', 'warning'); return; }
             db = await call('imporSoal', sid, kirim);
             closeModal();

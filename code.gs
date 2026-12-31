@@ -44,7 +44,7 @@ function doGet() {
 function doPost(e) {
   const API = {login, pulihkan, keluar, daftar, profil, simpanFoto, beranda, mulai, simpan, selesai, dataAdmin,
     simpanMahasiswa, hapusMahasiswa, simpanMatakuliah, hapusMatakuliah, simpanDataSaya, aturSemester, simpanAkun, hapusAkun, simpanPengaturan, kodeBaru, dataLive,
-    ubahStatus, simpanSoal, imporSoal, hapusSoal, hapusBanyakSoal, dataHasil, detailHasil, resetHasil, cekStatus};
+    ubahStatus, simpanSoal, imporSoal, hapusSoal, hapusBanyakSoal, aturUjianSoal, dataHasil, detailHasil, resetHasil, cekStatus};
   let hasil;
   try {
     const p = JSON.parse(e.postData.contents);
@@ -1108,7 +1108,7 @@ function simpanSoal(sid, q) {
     // pemilik tidak berubah saat diedit; soal baru milik pengunggahnya
     q.akun = lama ? lama.akun : s.u;
     const a = aktif_() || {};
-    q.ujian = q.ujian || (lama ? lama.ujian : '');
+    q.ujian = q.ujian != null ? q.ujian : (lama ? lama.ujian : '');
     q.semester = lama ? lama.semester : a.semester;
     q.tahun = lama ? lama.tahun : a.tahun;
     const id = lama && !/^baris/.test(lama.id) ? lama.id : 's' + (nomorSoal_() + 1);
@@ -1160,6 +1160,17 @@ function hapusSoal(sid, id) {
 }
 
 // hapus banyak soal sekaligus; hanya soal milik sendiri (Admin: semua)
+// mengganti Nama Ujian pada banyak soal sekaligus
+function aturUjianSoal(sid, ids, ujian) {
+  const s = sesi_(sid, 'bank_soal');
+  if (['', 'Quis', 'Tugas', 'Ujian Tengah Semester', 'Ujian Akhir Semester'].indexOf(ujian) < 0) throw new Error('Nama Ujian tidak dikenal.');
+  kunci_(() => {
+    siapkanKolomSoal_();
+    soalMilik_(soal_(), s).filter(q => ids.indexOf(q.id) >= 0).forEach(q => isi_('Soal', q.baris, {nama_ujian: ujian}));
+  });
+  return dataAdmin(sid);
+}
+
 function hapusBanyakSoal(sid, ids) {
   const s = sesi_(sid, 'bank_soal');
   kunci_(() => soalMilik_(soal_(), s).filter(q => ids.indexOf(q.id) >= 0)

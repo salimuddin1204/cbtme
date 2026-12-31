@@ -603,7 +603,7 @@
                     <div class="rounded-2xl bg-navy-900 text-white p-5 flex flex-wrap items-center justify-between gap-4">
                         <div class="flex items-center gap-3">
                             <span class="w-3 h-3 rounded-full bg-rose-500 animate-pulse"></span>
-                            <div><h3 class="font-extrabold text-lg">Live Score Ujian</h3><p id="live-waktu" class="text-xs text-slate-300">Menghubungkan…</p></div>
+                            <div><h3 class="font-extrabold text-lg">Live Score Ujian</h3><p id="live-ujian" class="text-sm font-bold text-amber-300"></p><p id="live-waktu" class="text-xs text-slate-300">Menghubungkan…</p></div>
                         </div>
                         <div class="flex gap-6 text-center text-xs text-slate-300">
                             <div><div id="live-belum" class="text-3xl font-extrabold text-slate-300">0</div>Belum mulai</div>
@@ -1801,7 +1801,10 @@
                 // server versi lama tidak mengirim status sesi, jadi dipakai status di halaman
                 const tutup = d.tutup || (d.kode === undefined && !db.settings.isActive);
                 aturLive(tutup);
-                if (tutup) d.daftar = [];
+                // server lama mengirim semua hasil tanpa matakuliah: jangan ditampilkan
+                const usang = !tutup && d.versi !== 2;
+                if (tutup || usang) d.daftar = [];
+                document.getElementById('live-ujian').textContent = [...new Set(d.daftar.map(p => p.matakuliah + ', Kelas ' + (p.kelas || '-')))].join(' | ');
                 // peringkat dihitung per matakuliah dan dosen
                 let grup = '', no = 0;
                 const hitung = s => d.daftar.filter(p => p.status === s).length;
@@ -1811,17 +1814,17 @@
                 document.getElementById('live-waktu').textContent = 'Diperbarui ' + new Date().toLocaleTimeString('id-ID');
                 const warna = { 'Mengerjakan': 'bg-amber-100 text-amber-700', 'Selesai': 'bg-emerald-100 text-emerald-700', 'Waktu habis': 'bg-rose-100 text-rose-700', 'Belum mulai': 'bg-slate-100 text-slate-600' };
                 document.getElementById('live-tbody').innerHTML = d.daftar.map(p => {
-                    const kunci = p.matakuliah + '|' + p.dosen, baru = kunci !== grup;
+                    const kunci = p.matakuliah + '|' + p.dosen + '|' + p.kelas, baru = kunci !== grup;
                     if (baru) { grup = kunci; no = 0; }
                     no++;
-                    return (baru && p.matakuliah ? `<tr class="bg-blue-50"><th colspan="6" class="px-4 py-2 text-left text-navy-900">${esc(p.matakuliah)}<span class="ml-2 font-normal text-slate-600">${p.dosen ? 'Dosen: ' + esc(p.dosen) : ''}</span></th></tr>` : '') + `<tr>
+                    return (baru && p.matakuliah ? `<tr class="bg-blue-50"><th colspan="6" class="px-4 py-2 text-left text-navy-900">${esc(p.matakuliah)}, Kelas ${esc(p.kelas || '-')}<span class="ml-2 font-normal text-slate-600">${p.dosen ? 'Dosen: ' + esc(p.dosen) : ''}</span></th></tr>` : '') + `<tr>
                     <td class="px-4 py-3 font-extrabold text-navy-900">${no}</td>
                     <td class="px-4 py-3"><div class="font-bold text-navy-900">${esc(p.nama)}</div><div class="text-xs text-slate-500">NPM ${esc(p.npm || '-')}, Kelas ${esc(p.kelas || '-')}</div></td>
                     <td class="px-4 py-3 min-w-[160px]"><div class="text-xs mb-1">${p.dijawab} / ${p.total} soal</div><div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-royal-600" style="width:${p.total ? Math.min(100, p.dijawab / p.total * 100) : 0}%"></div></div></td>
                     <td class="px-4 py-3 text-2xl font-extrabold text-navy-900">${p.skor == null ? '-' : p.skor}</td>
                     <td class="px-4 py-3 font-mono">${p.status === 'Mengerjakan' ? formatSeconds(Math.ceil(p.sisa / 1000)) : '-'}</td>
                     <td class="px-4 py-3"><span class="px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap ${warna[p.status]}">${p.status}</span></td></tr>`; }).join('')
-                    || '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Belum ada mahasiswa yang mengisi formulir ujian.</td></tr>';
+                    || `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">${usang ? 'code.gs di server masih versi lama. Tempel versi terbaru, lalu Deploy sebagai New version.' : 'Belum ada mahasiswa yang mengisi formulir ujian.'}</td></tr>`;
             } catch (err) {
                 if (seri !== liveSeri) return;
                 document.getElementById('live-waktu').textContent = 'Gagal memuat: ' + String(err.message || err).replace(/^Error: /, '');

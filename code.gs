@@ -1025,13 +1025,18 @@ function dataLive(sid) {
   kirimKedaluwarsa_();
   const s = sesi_(sid, 'hasil'), admin = s.peran === 'admin', c = cfg_();
   // matakuliah yang sedang dibuka; Dosen hanya miliknya
-  const buka = mk_().filter(m => m.dibuka && (admin || mkSendiri_(m, s) || rapi_(m.dosen) === rapi_(s.u))).map(m => rapi_(m.nama));
+  const dibuka = mk_().filter(m => m.dibuka && (admin || mkSendiri_(m, s) || rapi_(m.dosen) === rapi_(s.u)));
+  const buka = dibuka.map(m => rapi_(m.nama));
   if (c.status !== 'AKTIF' || (!admin && !buka.length)) return {tutup: true, daftar: []};
   const jalan = berjalan_(), mhs = mhsAktif_(), users = tabel_('Users').rows;
   const dosen = (npm, mk) => {
     const m = mhs.find(x => x.npm === npm && rapi_(x.matakuliah) === rapi_(mk) && milik_(x, s));
     const u = m && users.find(r => rapi_(r.get('username')) === rapi_(m.akun));
     return u ? u.get('nama') : (m && m.akun) || '';
+  };
+  const kelasMk = (npm, mk) => {
+    const m = mhs.find(x => x.npm === npm && rapi_(x.matakuliah) === rapi_(mk) && milik_(x, s));
+    return m ? m.kelas : kelasDari_(npm, mhs);
   };
   const daftar = [], sedang = {};
   Object.keys(jalan).forEach(u => {
@@ -1047,13 +1052,14 @@ function dataLive(sid) {
         if (o) { dijawab++; skor += o.score; }
       });
       sedang[npm + '|' + rapi_(mk)] = true;
-      daftar.push({matakuliah: mk, dosen: dosen(npm, mk), nama: (x && x.get('nama')) || u, npm, kelas: kelasDari_(npm, mhs),
+      daftar.push({matakuliah: mk, dosen: dosen(npm, mk), nama: (x && x.get('nama')) || u, npm, kelas: kelasMk(npm, mk),
         total: bagian.length, dijawab, skor: bulat_(skor), sisa, status: sisa ? 'Mengerjakan' : 'Waktu habis'});
     });
   });
   // mahasiswa yang sudah mengisi formulir pada matakuliah yang dibuka
   const hasil = hasilUntuk_(s, false), paket = paket_(c);
-  mhs.filter(m => milik_(m, s) && buka.indexOf(rapi_(m.matakuliah)) >= 0 && m.status.toUpperCase() !== 'NONAKTIF').forEach(m => {
+  mhs.filter(m => milik_(m, s) && dibuka.some(k => rapi_(k.nama) === rapi_(m.matakuliah)
+    && (!admin || !k.dosen || rapi_(k.dosen) === rapi_(m.akun))) && m.status.toUpperCase() !== 'NONAKTIF').forEach(m => {
     const kunci = m.npm + '|' + rapi_(m.matakuliah);
     if (sedang[kunci]) return;
     sedang[kunci] = true;   // satu baris per mahasiswa per matakuliah
@@ -1066,7 +1072,7 @@ function dataLive(sid) {
       total: h.jumlah, dijawab: h.dijawab, skor: mk ? lama.categoryScores[mk] : null, sisa: 0, status: lama ? 'Selesai' : 'Belum mulai'});
   });
   const nilai = p => p.skor == null ? -1 : p.skor;
-  return {kode: c.kode, daftar: daftar.sort((a, b) => a.matakuliah.localeCompare(b.matakuliah) || a.dosen.localeCompare(b.dosen)
+  return {versi: 2, kode: c.kode, daftar: daftar.sort((a, b) => a.matakuliah.localeCompare(b.matakuliah) || a.dosen.localeCompare(b.dosen) || String(a.kelas).localeCompare(String(b.kelas), 'id', {numeric: true})
     || nilai(b) - nilai(a) || b.dijawab - a.dijawab || String(a.npm).localeCompare(String(b.npm)))};
 }
 

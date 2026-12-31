@@ -3212,7 +3212,10 @@
                     <h3 class="text-lg font-bold text-navy-900">Upload Bank Soal</h3>
                     <button onclick="closeModal()" class="text-slate-400"><i class="fa-solid fa-xmark text-lg"></i></button>
                 </div>
-                <p class="text-xs text-slate-500 mb-3">Pilih matakuliah, lalu unggah file .xlsx, .csv, .docx, atau .txt. Kunci diisi A-E.${(db.matakuliah || []).length ? '' : ' Daftar masih kosong, isi dulu menu Matakuliah.'}</p>
+                <p class="text-xs text-slate-500 mb-3">Pilih Nama Ujian dan matakuliah, lalu unggah file .xlsx, .csv, .docx, atau .txt. Kunci diisi A-E.${(db.matakuliah || []).length ? '' : ' Daftar masih kosong, isi dulu menu Matakuliah.'}</p>
+                <select id="upload-ujian" aria-label="Nama Ujian" class="w-full text-sm border border-slate-200 rounded-xl p-2 mb-2">
+                    <option value="">Semua ujian</option>${['Quis', 'Tugas', 'Ujian Tengah Semester', 'Ujian Akhir Semester'].map(u => `<option ${document.getElementById('filter-ujian').value === u ? 'selected' : ''}>${u}</option>`).join('')}
+                </select>
                 <select id="upload-mk" onchange="pilihMk()" aria-label="Matakuliah" class="w-full text-sm border border-slate-200 rounded-xl p-2 mb-2">
                     <option value="">Pilih matakuliah</option>${[...new Set((db.matakuliah || []).map(m => m.nama))].sort((a, b) => a.localeCompare(b, 'id')).map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}
                 </select>
@@ -3263,11 +3266,12 @@
         }
 
         async function imporDraf() {
-            const ujian = document.getElementById('filter-ujian').value;
+            const ujian = document.getElementById('upload-ujian').value;
             const kirim = siapImpor().map(q => ({ ujian, category: q.category, text: q.text, options: q.options }));
             if (!kirim.length) { showToast('Pilih matakuliah dan pastikan ada soal yang lengkap.', 'warning'); return; }
             db = await call('imporSoal', sid, kirim);
             closeModal();
+            document.getElementById('filter-ujian').value = ujian;   // agar soal baru langsung terlihat
             populateCategoryFilter();
             renderAdminQuestions();
             const h = db.impor;

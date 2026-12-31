@@ -1978,7 +1978,7 @@
             const cari = document.getElementById('st-cari').value.toLowerCase(), peta = new Map();
             dataStatus.filter(m => cocok('st', m) && (m.nama + ' ' + m.npm).toLowerCase().includes(cari))
                 .forEach(m => peta.set(m.npm, (peta.get(m.npm) || []).concat(m)));
-            document.getElementById('st-daftar').innerHTML = [...peta].map(([npm, d], i) => {
+            document.getElementById('st-daftar').innerHTML = [...peta].sort(([a], [b]) => String(a).localeCompare(String(b), 'id', { numeric: true })).map(([npm, d], i) => {
                 const sudah = d.filter(m => m.nilai.length).length;
                 return `<button type="button" data-npm="${esc(npm)}" onclick="detailStatus(this.dataset.npm)" class="w-full text-left px-4 py-3 flex justify-between gap-3 hover:bg-slate-50">
                     <b class="w-8 shrink-0 text-slate-500">${i + 1}.</b>

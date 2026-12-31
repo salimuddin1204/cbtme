@@ -1072,7 +1072,11 @@ function dataLive(sid) {
       total: h.jumlah, dijawab: h.dijawab, skor: mk ? lama.categoryScores[mk] : null, sisa: 0, status: lama ? 'Selesai' : 'Belum mulai'});
   });
   const nilai = p => p.skor == null ? -1 : p.skor;
-  return {versi: 2, kode: c.kode, daftar: daftar.sort((a, b) => a.matakuliah.localeCompare(b.matakuliah) || a.dosen.localeCompare(b.dosen) || String(a.kelas).localeCompare(String(b.kelas), 'id', {numeric: true})
+  // matakuliah yang sedang dibuka beserta kelas dari mahasiswa yang terdaftar
+  const info = dibuka.map(k => ({nama: k.nama, prodi: k.prodi,
+    kelas: [...new Set(mhs.filter(m => milik_(m, s) && rapi_(m.matakuliah) === rapi_(k.nama) && (!admin || !k.dosen || rapi_(k.dosen) === rapi_(m.akun)))
+      .map(m => m.kelas).filter(Boolean))].sort().join(', ')}));
+  return {versi: 2, dibuka: info, kode: c.kode, daftar: daftar.sort((a, b) => a.matakuliah.localeCompare(b.matakuliah) || a.dosen.localeCompare(b.dosen) || String(a.kelas).localeCompare(String(b.kelas), 'id', {numeric: true})
     || nilai(b) - nilai(a) || b.dijawab - a.dijawab || String(a.npm).localeCompare(String(b.npm)))};
 }
 

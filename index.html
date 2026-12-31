@@ -595,14 +595,25 @@
 
                 <!-- Tab: Live Sesi Ujian -->
                 <section id="admin-section-live" class="hidden space-y-5 fade-in">
+                    <style>
+                        #live-tutup span { display: inline-block; animation: lompat 1.6s ease-in-out infinite; }
+                        @keyframes lompat { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-14px); } }
+                        @media (prefers-reduced-motion: reduce) { #live-tutup span { animation: none; } }
+                    </style>
+                    <div id="live-tutup" class="hidden rounded-2xl bg-navy-900 text-center px-4 py-20">
+                        <div aria-label="Coming Soon" class="text-4xl sm:text-6xl font-extrabold text-amber-300"><span style="animation-delay:0.00s">C</span><span style="animation-delay:0.08s">o</span><span style="animation-delay:0.16s">m</span><span style="animation-delay:0.24s">i</span><span style="animation-delay:0.32s">n</span><span style="animation-delay:0.40s">g</span><span style="animation-delay:0.48s">&nbsp;</span><span style="animation-delay:0.56s">S</span><span style="animation-delay:0.64s">o</span><span style="animation-delay:0.72s">o</span><span style="animation-delay:0.80s">n</span></div>
+                        <p class="mt-4 text-sm text-slate-300">Ujian telah berakhir atau belum dibuka.</p>
+                    </div>
+                    <div id="live-isi" class="hidden space-y-5">
                     <div class="rounded-2xl bg-navy-900 text-white p-5 flex flex-wrap items-center justify-between gap-4">
                         <div class="flex items-center gap-3">
                             <span class="w-3 h-3 rounded-full bg-rose-500 animate-pulse"></span>
                             <div><h3 class="font-extrabold text-lg">Live Score Ujian</h3><p id="live-waktu" class="text-xs text-slate-300">Menghubungkan…</p></div>
                         </div>
                         <div class="flex gap-6 text-center text-xs text-slate-300">
-                            <div><div id="live-sedang" class="text-3xl font-extrabold text-amber-300">0</div>Mengerjakan</div>
+                            <div><div id="live-belum" class="text-3xl font-extrabold text-slate-300">0</div>Belum mulai</div>
                             <div><div id="live-selesai" class="text-3xl font-extrabold text-emerald-300">0</div>Selesai</div>
+                            <div><div id="live-sedang" class="text-3xl font-extrabold text-amber-300">0</div>Mengerjakan</div>
                         </div>
                     </div>
                     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
@@ -610,6 +621,7 @@
                             <thead class="bg-slate-50 text-slate-600 text-xs uppercase"><tr><th class="px-4 py-3">Peringkat</th><th class="px-4 py-3">Mahasiswa</th><th class="px-4 py-3">Progres</th><th class="px-4 py-3">Skor</th><th class="px-4 py-3">Sisa Waktu</th><th class="px-4 py-3">Status</th></tr></thead>
                             <tbody id="live-tbody" class="divide-y divide-slate-100"></tbody>
                         </table>
+                    </div>
                     </div>
                 </section>
 
@@ -1784,19 +1796,28 @@
             try {
                 const d = await server('dataLive', sid);
                 if (seri !== liveSeri) return;
+                document.getElementById('live-tutup').classList.toggle('hidden', !d.tutup);
+                document.getElementById('live-isi').classList.toggle('hidden', !!d.tutup);
+                // peringkat dihitung per matakuliah dan dosen
+                let grup = '', no = 0;
                 const hitung = s => d.daftar.filter(p => p.status === s).length;
                 document.getElementById('live-sedang').textContent = hitung('Mengerjakan');
+                document.getElementById('live-belum').textContent = hitung('Belum mulai');
                 document.getElementById('live-selesai').textContent = hitung('Selesai');
                 document.getElementById('live-waktu').textContent = 'Diperbarui ' + new Date().toLocaleTimeString('id-ID');
-                const warna = { 'Mengerjakan': 'bg-amber-100 text-amber-700', 'Selesai': 'bg-emerald-100 text-emerald-700', 'Waktu habis': 'bg-rose-100 text-rose-700' };
-                document.getElementById('live-tbody').innerHTML = d.daftar.map((p, i) => `<tr>
-                    <td class="px-4 py-3 font-extrabold text-navy-900">${i + 1}</td>
+                const warna = { 'Mengerjakan': 'bg-amber-100 text-amber-700', 'Selesai': 'bg-emerald-100 text-emerald-700', 'Waktu habis': 'bg-rose-100 text-rose-700', 'Belum mulai': 'bg-slate-100 text-slate-600' };
+                document.getElementById('live-tbody').innerHTML = d.daftar.map(p => {
+                    const kunci = p.matakuliah + '|' + p.dosen, baru = kunci !== grup;
+                    if (baru) { grup = kunci; no = 0; }
+                    no++;
+                    return (baru ? `<tr class="bg-blue-50"><th colspan="6" class="px-4 py-2 text-left text-navy-900">${esc(p.matakuliah)}<span class="ml-2 font-normal text-slate-600">${p.dosen ? 'Dosen: ' + esc(p.dosen) + ', ' : ''}Kode Ujian: ${esc(d.kode)}</span></th></tr>` : '') + `<tr>
+                    <td class="px-4 py-3 font-extrabold text-navy-900">${no}</td>
                     <td class="px-4 py-3"><div class="font-bold text-navy-900">${esc(p.nama)}</div><div class="text-xs text-slate-500">NPM ${esc(p.npm || '-')}, Kelas ${esc(p.kelas || '-')}</div></td>
                     <td class="px-4 py-3 min-w-[160px]"><div class="text-xs mb-1">${p.dijawab} / ${p.total} soal</div><div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-royal-600" style="width:${p.total ? Math.min(100, p.dijawab / p.total * 100) : 0}%"></div></div></td>
-                    <td class="px-4 py-3 text-2xl font-extrabold text-navy-900">${p.skor}</td>
+                    <td class="px-4 py-3 text-2xl font-extrabold text-navy-900">${p.skor == null ? '-' : p.skor}</td>
                     <td class="px-4 py-3 font-mono">${p.status === 'Mengerjakan' ? formatSeconds(Math.ceil(p.sisa / 1000)) : '-'}</td>
-                    <td class="px-4 py-3"><span class="px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap ${warna[p.status]}">${p.status}</span></td></tr>`).join('')
-                    || '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Belum ada mahasiswa yang mengikuti ujian.</td></tr>';
+                    <td class="px-4 py-3"><span class="px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap ${warna[p.status]}">${p.status}</span></td></tr>`; }).join('')
+                    || '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Belum ada mahasiswa yang mengisi formulir ujian.</td></tr>';
             } catch (err) {
                 if (seri !== liveSeri) return;
                 document.getElementById('live-waktu').textContent = 'Gagal memuat: ' + String(err.message || err).replace(/^Error: /, '');

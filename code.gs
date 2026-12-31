@@ -44,7 +44,7 @@ function doGet() {
 function doPost(e) {
   const API = {login, pulihkan, keluar, daftar, profil, simpanFoto, beranda, mulai, simpan, selesai, dataAdmin,
     simpanMahasiswa, hapusMahasiswa, simpanMatakuliah, hapusMatakuliah, simpanDataSaya, aturSemester, simpanAkun, hapusAkun, simpanPengaturan, kodeBaru, dataLive,
-    ubahStatus, simpanSoal, imporSoal, hapusSoal, hapusBanyakSoal, dataHasil, detailHasil, resetHasil};
+    ubahStatus, simpanSoal, imporSoal, hapusSoal, hapusBanyakSoal, dataHasil, detailHasil, resetHasil, cekStatus};
   let hasil;
   try {
     const p = JSON.parse(e.postData.contents);
@@ -228,7 +228,7 @@ function soal_() {
   const t = tabel_('Soal');
   return t.rows.filter(r => r.get('soal')).map(r => {
     const kunci = r.get('kunci').toUpperCase(), bobot = kunci.split(/[,;]/).map(Number);
-    return {id: r.get('id') || 'baris' + r.baris, baris: r.baris, akun: r.get('akun'), category: namaKat_(r.get('subtes')), text: r.get('soal'),
+    return {id: r.get('id') || 'baris' + r.baris, ujian: r.get('nama_ujian'), semester: r.get('Semester'), tahun: r.get('Tahun Akademik'), baris: r.baris, akun: r.get('akun'), category: namaKat_(r.get('subtes')), text: r.get('soal'),
       options: HURUF.map((label, i) => {
         let score = Number(r.get('skor_' + label)) || 0;
         if (r.get('skor_' + label) === '' && kunci) score = bobot.length === 5 ? bobot[i] || 0 : (kunci === label ? 5 : 0);
@@ -260,7 +260,13 @@ function kategori_(soal) {
 
 /* ---------- pemisahan data per dosen ---------- */
 // Dosen hanya melihat soal yang ia unggah sendiri; Admin melihat semua
-const soalMilik_ = (soal, s) => s.peran === 'admin' ? soal : soal.filter(q => rapi_(q.akun) === rapi_(s.u));
+// Soal lama tanpa semester tetap dianggap berlaku
+const periodeCocok_ = (q, a) => !q.semester || !!a && q.semester === a.semester && q.tahun === a.tahun;
+const soalMilik_ = (soal, s) => {
+  if (s.peran === 'admin') return soal;
+  const a = aktif_();
+  return soal.filter(q => rapi_(q.akun) === rapi_(s.u) && periodeCocok_(q, a));
+};
 
 // Soal ujian seorang mahasiswa: matakuliahnya di Data Mahasiswa, diunggah dosen pengampunya.
 // Soal tanpa pemilik atau milik Admin berlaku untuk semua dosen.
@@ -269,7 +275,8 @@ function soalPeserta_(npm, mk) {
   const data = mhsAktif_().filter(m => m.npm === npm && m.status.toUpperCase() !== 'NONAKTIF' && (!mk || rapi_(m.matakuliah) === rapi_(mk)));
   const admin = tabel_('Users').rows.filter(r => peranDari_(r.get('username'), r.get('role')) === 'admin')
     .map(r => rapi_(r.get('username'))).concat('', 'admin');
-  return soal_().filter(q => data.some(m => rapi_(m.matakuliah) === rapi_(q.category) &&
+  const a = aktif_(), ujian = cfg_().nama_ujian;
+  return soal_().filter(q => periodeCocok_(q, a) && (!q.ujian || q.ujian === ujian) && data.some(m => rapi_(m.matakuliah) === rapi_(q.category) &&
     (admin.indexOf(rapi_(q.akun)) >= 0 || rapi_(q.akun) === rapi_(m.akun))));
 }
 /* ---------- jumlah soal yang diujikan dan acak soal ---------- */
@@ -328,9 +335,9 @@ const soalUjian_ = (st, npm) => {
 const mkDiampu_ = (s, npm, mhs) => mhs.filter(m => m.npm === npm && milik_(m, s)).map(m => rapi_(m.matakuliah));
 
 // hasil semester aktif; dosen hanya menerima mahasiswa dan nilai matakuliah yang ia ampu
-function hasilUntuk_(s) {
+function hasilUntuk_(s, semua_ = s.peran === 'admin') {
   const mhs = mhsAktif_(), users = tabel_('Users').rows, kat = kategori_();
-  const semua = hasilAktif_().map(r => {
+  const semua = (semua_ ? hasil_() : hasilAktif_()).map(r => {
     const x = users.find(a => a.get('username') === r.username);
     r.npm = (x && x.get('nidn/npm')) || r.npm;
     r.kelas = r.kelas || kelasDari_(r.npm, mhs);
@@ -393,7 +400,7 @@ function hasil_() {
       maksimum[d[4]] = (maksimum[d[4]] || 0) + (d[5] || bobot[d[0]] || Math.max(d[3], 5));
     });
     Object.keys(categoryScores).forEach(k => { categoryScores[k] = bulat_(categoryScores[k]); maksimum[k] = bulat_(maksimum[k] || bank[k] || 0); });
-    return {maksimum, hitung, kosong: r.get('kosong'), dijawab: r.get('dijawab'), kelas: r.get('kelas'), matakuliah: r.get('matakuliah'),
+    return {maksimum, hitung, ujian: r.get('nama_ujian'), kosong: r.get('kosong'), dijawab: r.get('dijawab'), kelas: r.get('kelas'), matakuliah: r.get('matakuliah'),
       semester: r.get('Semester'), tahun: r.get('Tahun Akademik'), username: pemilik_(r, users), name: r.get('nama'),
       npm: r.get('npm'), startTime: r.get('mulai'), endTime: r.get('selesai') || r.get('waktu'), duration: r.get('durasi'),
       totalScore: Number(r.get('total')) || 0,
@@ -402,8 +409,8 @@ function hasil_() {
 }
 
 // baris tab Hasil milik satu peserta pada semester aktif
-function barisHasil_(username) {
-  const a = aktif_(), users = tabel_('Users').rows;
+function barisHasil_(username, periode) {
+  const a = periode || aktif_(), users = tabel_('Users').rows;
   return a ? tabel_('Hasil').rows.filter(r => pemilik_(r, users) === username &&
     r.get('Semester') === a.semester && r.get('Tahun Akademik') === a.tahun) : [];
 }
@@ -673,7 +680,7 @@ function kirimHasil_(u, st) {
     const jam = t => Utilities.formatDate(new Date(t), 'Asia/Jakarta', 'dd-MM-yyyy HH:mm');
     const durasi = [Math.floor(detik / 3600), Math.floor(detik % 3600 / 60), detik % 60]
       .map(v => ('0' + v).slice(-2)).join(':');
-    pastikanKolom_('Hasil', ['nama', 'NPM', 'kelas', 'matakuliah', 'mulai', 'selesai', 'durasi', 'total', 'status', 'Semester', 'Tahun Akademik', 'username', 'dijawab', 'kosong', 'jawaban']);
+    pastikanKolom_('Hasil', ['nama', 'NPM', 'kelas', 'matakuliah', 'mulai', 'selesai', 'durasi', 'total', 'status', 'Semester', 'Tahun Akademik', 'username', 'dijawab', 'kosong', 'jawaban', 'nama_ujian']);
     const status = lulus ? 'LULUS' : 'TIDAK LULUS';
     // rekam jawaban: [id soal, jawaban, kunci, skor] sesuai kunci saat ujian dikirim
     const jawaban = JSON.stringify(soal.map(q => {
@@ -683,7 +690,7 @@ function kirimHasil_(u, st) {
     }));
     const p = st.semester ? st : aktif_() || {};
     tambah_('Hasil', Object.assign({Semester: p.semester || '', 'Tahun Akademik': p.tahun || '', username: u, nama, kelas: kelasDari_(npm, mhsAktif_()), dijawab: soal.filter(q => st.jawab[q.id]).length, kosong: soal.map((q, i) => st.jawab[q.id] ? '' : i + 1).filter(Boolean).join(',') || '-', mulai: jam(st.mulai), selesai: jam(kini), waktu: jam(kini),
-      durasi, total, status, SKD: status, jawaban, npm: npm, matakuliah: [...new Set(soal.map(q => q.category).filter(Boolean))].join(', ') || st.mk || ''}));
+      durasi, total, status, SKD: status, jawaban, nama_ujian: cfg_().nama_ujian, npm: npm, matakuliah: [...new Set(soal.map(q => q.category).filter(Boolean))].join(', ') || st.mk || ''}));
     props_().deleteProperty('u_' + u);
 }
 
@@ -1033,7 +1040,7 @@ function dataLive(sid) {
     sedang.push({nama: (x && x.get('nama')) || u, npm, kelas: kelasDari_(npm, mhs), total: daftar.length,
       dijawab, skor: bulat_(skor), sisa, status: sisa ? 'Mengerjakan' : 'Waktu habis'});
   });
-  const selesai = hasilUntuk_(s).filter(r => !jalan[r.username]).map(r => {
+  const selesai = hasilUntuk_(s, false).filter(r => !jalan[r.username]).map(r => {
     const jumlah = r.jumlah || Object.values(r.hitung).reduce((t, h) => t + h.jumlah, 0);
     return {nama: r.name, npm: r.npm, kelas: r.kelas, total: jumlah, dijawab: Number(r.dijawab) || 0,
       skor: r.totalScore, sisa: 0, status: 'Selesai'};
@@ -1067,6 +1074,9 @@ function baris_(q, id) {
     : positif === 1 && maks === 5 ? HURUF[skor.indexOf(5)] : skor.join(',');
   o['jumlah skor'] = skor.reduce((a, b) => a + b, 0);
   o.akun = q.akun || '';
+  o.nama_ujian = q.ujian || '';
+  o.Semester = q.semester || '';
+  o['Tahun Akademik'] = q.tahun || '';
   return o;
 }
 
@@ -1085,7 +1095,7 @@ function cekSoal_(q) {
 
 const siapkanKolomSoal_ = () => {
   const lama = kolom_(tabel_('Soal').head, 'kunci') >= 0 && kolom_(tabel_('Soal').head, 'skor_A') < 0;
-  pastikanKolom_('Soal', ['id', 'subtes', 'soal'].concat(HURUF, lama ? [] : HURUF.map(h => 'skor_' + h), ['akun']));
+  pastikanKolom_('Soal', ['id', 'subtes', 'soal'].concat(HURUF, lama ? [] : HURUF.map(h => 'skor_' + h), ['akun', 'nama_ujian', 'Semester', 'Tahun Akademik']));
 };
 
 function simpanSoal(sid, q) {
@@ -1097,6 +1107,10 @@ function simpanSoal(sid, q) {
     if (q.id && !lama) throw new Error('Soal tidak ditemukan di Bank Soal Anda.');
     // pemilik tidak berubah saat diedit; soal baru milik pengunggahnya
     q.akun = lama ? lama.akun : s.u;
+    const a = aktif_() || {};
+    q.ujian = q.ujian || (lama ? lama.ujian : '');
+    q.semester = lama ? lama.semester : a.semester;
+    q.tahun = lama ? lama.tahun : a.tahun;
     const id = lama && !/^baris/.test(lama.id) ? lama.id : 's' + (nomorSoal_() + 1);
     if (lama) isi_('Soal', lama.baris, baris_(q, id));
     else tambah_('Soal', baris_(q, id));
@@ -1109,7 +1123,7 @@ function imporSoal(sid, daftar) {
   const s = sesi_(sid, 'bank_soal');
   if (!daftar || !daftar.length) throw new Error('Tidak ada soal untuk diimpor.');
   if (daftar.length > 500) throw new Error('Maksimal 500 soal sekali unggah.');
-  const kunciTeks = q => (q.text + '|' + q.options.map(o => o.text).join('|')).toLowerCase().replace(/\s+/g, ' ').trim();
+  const kunciTeks = q => ([q.ujian, q.semester, q.tahun, q.text].join('|') + '|' + q.options.map(o => o.text).join('|')).toLowerCase().replace(/\s+/g, ' ').trim();
   let masuk = 0, dobel = 0, tidakLengkap = 0;
   kunci_(() => {
     siapkanKolomSoal_();
@@ -1119,6 +1133,10 @@ function imporSoal(sid, daftar) {
       if (!cekSoal_(q)) { tidakLengkap++; return; }
       const mk = String(q.category).trim().slice(0, 80);
       q.category = kode.find(c => c.toLowerCase() === mk.toLowerCase()) || namaKat_(mk);
+      const a = aktif_() || {};
+      q.semester = a.semester || '';
+      q.tahun = a.tahun || '';
+      q.ujian = q.ujian || '';
       const k = kunciTeks(q);
       if (sudah.has(k)) { dobel++; return; }
       sudah.add(k);
@@ -1162,18 +1180,40 @@ function isiAkunSoal() {
 }
 
 // hasil semester aktif, dilengkapi NPM dan kelas
+// data mahasiswa beserta nilainya di semua semester; Dosen hanya miliknya
+function cekStatus(sid) {
+  kirimKedaluwarsa_();
+  const s = sesi_(sid, 'hasil'), users = tabel_('Users').rows, kat = kategori_();
+  const hasil = hasil_().map(r => {
+    const x = users.find(a => a.get('username') === r.username);
+    r.npm = (x && x.get('nidn/npm')) || r.npm;
+    return r;
+  });
+  return mahasiswa_().filter(m => milik_(m, s)).map(m => ({
+    nama: m.nama, npm: m.npm, kelas: m.kelas, matakuliah: m.matakuliah, prodi: m.prodi, sks: m.sks,
+    status: m.status, semester: m.semester, tahun: m.tahun,
+    nilai: hasil.filter(r => r.npm === m.npm && r.semester === m.semester && r.tahun === m.tahun).reduce((d, r) => {
+      const k = Object.keys(r.categoryScores).find(k => rapi_(k) === rapi_(m.matakuliah));
+      if (!k) return d;
+      const a = kat.find(x => x.kode === k);
+      return d.concat({ujian: r.ujian, skor: r.categoryScores[k], mulai: r.startTime, durasi: r.duration,
+        lulus: r.categoryScores[k] >= Math.ceil((r.maksimum[k] || 0) * (a ? a.ambang / a.acuan : 0.6))});
+    }, [])
+  }));
+}
+
 function dataHasil(sid) {
   kirimKedaluwarsa_();
   return hasilUntuk_(sesi_(sid, 'hasil'));
 }
 
 // rincian soal, jawaban, kunci, dan skor milik satu mahasiswa
-function detailHasil(sid, username, mk0) {
+function detailHasil(sid, username, mk0, semester, tahun) {
   kirimKedaluwarsa_();
   const s = sesi_(sid, 'hasil');
   if (!hasilUntuk_(s).some(r => r.username === username)) return {rekam: false, daftar: []};
   const mk = s.peran === 'admin' ? null : mkDiampu_(s, akun_(username) ? akun_(username).get('nidn/npm') : '', mhsAktif_());
-  const semua = barisHasil_(username), baris = semua.filter(r => r.get('matakuliah') === mk0).pop() || semua.pop(), soal = soal_();
+  const semua = barisHasil_(username, semester ? {semester, tahun} : null), baris = semua.filter(r => r.get('matakuliah') === mk0).pop() || semua.pop(), soal = soal_();
   if (!baris) return {rekam: false, daftar: []};
   const teks = (q, huruf) => !q || !huruf ? '' : huruf.split(',').map(h => q.options[HURUF.indexOf(h)].text).join(' / ');
   const rekam = !!baris.get('jawaban');

@@ -795,8 +795,6 @@
                     <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
                         <h3 class="text-sm font-bold text-navy-900">Daftar Hasil Ujian Peserta</h3>
                         <select id="hasil-ujian" onchange="renderAdminResults()" aria-label="Nama Ujian" class="px-3 py-2 rounded-xl border border-slate-200 text-sm"><option value="">Semua ujian</option><option>Quis</option><option>Tugas</option><option>Ujian Tengah Semester</option><option>Ujian Akhir Semester</option></select>
-                        <select id="hasil-semester" onchange="renderAdminResults()" aria-label="Semester" class="px-3 py-2 rounded-xl border border-slate-200 text-sm"></select>
-                        <select id="hasil-tahun" onchange="renderAdminResults()" aria-label="Tahun Akademik" class="px-3 py-2 rounded-xl border border-slate-200 text-sm"></select>
                         <select id="hasil-kelas" onchange="renderAdminResults()" aria-label="Kelas" class="px-3 py-2 rounded-xl border border-slate-200 text-sm"></select>
                         <select id="hasil-prodi" onchange="renderAdminResults()" aria-label="Prodi" class="px-3 py-2 rounded-xl border border-slate-200 text-sm"></select>
                         <select id="hasil-urut" onchange="renderAdminResults()" aria-label="Urutkan" class="px-3 py-2 rounded-xl border border-slate-200 text-sm"><option value="tinggi">Skor tertinggi</option><option value="rendah">Skor terendah</option></select>
@@ -1967,8 +1965,7 @@
             const v = document.getElementById(awalan + '-' + k).value;
             return !v || d[k] === v;
         });
-        const hasilPeriode = () => db.results.filter(r => cocok('hasil', r) &&
-            (!document.getElementById('hasil-ujian').value || r.ujian === document.getElementById('hasil-ujian').value));
+        const hasilPeriode = () => db.results.filter(r => (!document.getElementById('hasil-ujian').value || r.ujian === document.getElementById('hasil-ujian').value));
 
         let dataStatus = [];
         async function muatStatus() {
@@ -1981,10 +1978,11 @@
             const cari = document.getElementById('st-cari').value.toLowerCase(), peta = new Map();
             dataStatus.filter(m => cocok('st', m) && (m.nama + ' ' + m.npm).toLowerCase().includes(cari))
                 .forEach(m => peta.set(m.npm, (peta.get(m.npm) || []).concat(m)));
-            document.getElementById('st-daftar').innerHTML = [...peta].map(([npm, d]) => {
+            document.getElementById('st-daftar').innerHTML = [...peta].map(([npm, d], i) => {
                 const sudah = d.filter(m => m.nilai.length).length;
                 return `<button type="button" data-npm="${esc(npm)}" onclick="detailStatus(this.dataset.npm)" class="w-full text-left px-4 py-3 flex justify-between gap-3 hover:bg-slate-50">
-                    <span><b class="text-navy-900">${esc(d[0].nama)}</b><small class="block text-slate-500">${esc(npm)}, ${esc(d[0].prodi || '-')}</small></span>
+                    <b class="w-8 shrink-0 text-slate-500">${i + 1}.</b>
+                    <span class="flex-1 min-w-0"><b class="text-navy-900">${esc(d[0].nama)}</b><small class="block text-slate-500">${esc(npm)}, ${esc(d[0].prodi || '-')}</small></span>
                     <span class="text-xs font-bold ${sudah === d.length ? 'text-emerald-600' : 'text-amber-700'}">${sudah} dari ${d.length} matakuliah sudah diuji</span></button>`;
             }).join('') || '<p class="p-4 text-slate-400">Tidak ada mahasiswa pada pilihan ini.</p>';
         }
@@ -2378,6 +2376,7 @@
             const prodiKini = [document.getElementById('hasil-prodi').value, lama.prodi].find(p => daftarProdi.includes(p)) || daftarProdi[0];
             openModal(`<form id="form-dpna" class="p-6 space-y-3 max-h-[90vh] overflow-y-auto">
                 <h3 class="text-lg font-bold text-navy-900">Cetak DPNA (F4)</h3>
+                <label class="block text-xs font-semibold">Nama Ujian<select id="dp-ujian" class="${input}"><option value="">Semua ujian</option>${['Quis', 'Tugas', 'Ujian Tengah Semester', 'Ujian Akhir Semester'].map(u => `<option ${document.getElementById('hasil-ujian').value === u ? 'selected' : ''}>${u}</option>`).join('')}</select></label>
                 ${pilihan('dp-mk', 'Mata kuliah', daftarMk, lama.mk)}
                 ${pilihan('dp-kelas', 'Kelas', daftarKls.length ? daftarKls : ['01'], kelasKini)}
                 ${pilihan('dp-prodi', 'Prodi', daftarProdi.length ? daftarProdi : [''], prodiKini)}
@@ -2392,7 +2391,7 @@
             document.getElementById('form-dpna').addEventListener('submit', e => {
                 e.preventDefault();
                 const f = {};
-                ['mk', 'kelas', 'prodi', 'dosen', 'kota', 'tanggal', 'batas'].forEach(k => f[k] = document.getElementById('dp-' + k).value.trim());
+                ['ujian', 'mk', 'kelas', 'prodi', 'dosen', 'kota', 'tanggal', 'batas'].forEach(k => f[k] = document.getElementById('dp-' + k).value.trim());
                 try { localStorage.setItem(SIMPAN_DPNA, JSON.stringify(f)); } catch (err) {}
                 tulisDpna(f);
             });
@@ -2410,7 +2409,7 @@
             if (batas.length !== 4 || batas.some(n => !Number.isFinite(n))) { showToast('Isi 4 batas nilai, contoh 80,70,60,50.', 'warning'); return; }
             const sama = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
             // prodi yang belum diisi tetap ikut dicetak
-            const data = hasilPeriode().filter(r => daftarKelas(r).includes(f.kelas) && r.categoryScores[f.mk] !== undefined &&
+            const data = db.results.filter(r => r.semester + ', ' + r.tahun === db.periode && (!f.ujian || r.ujian === f.ujian) && daftarKelas(r).includes(f.kelas) && r.categoryScores[f.mk] !== undefined &&
                     (!prodiDari(r.npm) || prodiDari(r.npm).split(', ').some(p => sama(p, f.prodi))))
                 .map(r => ({ npm: r.npm, nama: r.name, r }))
                 .sort((a, b) => String(a.npm).localeCompare(String(b.npm), 'id', { numeric: true }));
@@ -2429,7 +2428,7 @@
                     <td class="c">${awal + i + 1}</td><td class="c">${esc(m.npm || '')}</td><td>${besar(m.nama)}</td>
                     <td class="c">${nilaiHuruf(m.r, f.mk, batas)}</td><td></td></tr>`).join('');
                 isi += `<section>
-                    <h1>DAFTAR PESERTA UJIAN DAN NILAI AKHIR (DPNA)</h1>
+                    <h1>DAFTAR PESERTA UJIAN DAN NILAI AKHIR (DPNA)</h1>${f.ujian ? `<h1>${besar(f.ujian)}</h1>` : ''}
                     <div class="kepala">
                         ${info([['MATA KULIAH', besar(f.mk)], ['KOORD.PEND/DOSEN', besar(f.dosen)], ['TANGGAL UJIAN', tanggal]])}
                         ${info([['KELAS', esc(f.kelas)], ['SEMESTER', esc(periode)], ['PRODI', besar(f.prodi)], ['Halaman', p + 1]])}
@@ -2479,7 +2478,6 @@
             const semuaProdi = daftarProdiData();
             pp.innerHTML = '<option value="">Semua prodi</option>' + semuaProdi.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
             pp.value = semuaProdi.includes(ppKini) ? ppKini : '';
-            isiPeriode('hasil', db.results);
             const data = hasilTampil();
             if (!data.length) {
                 tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Belum ada hasil ujian peserta.</td></tr>`;
@@ -2487,7 +2485,7 @@
             }
             tbody.innerHTML = data.map(r => {
                 const i = db.results.indexOf(r);
-                const detail = `<span class="text-xs text-slate-600">${esc(mkHasil(r))}<br>${esc(r.ujian || '-')}<br>${esc(r.semester + ' ' + r.tahun)}</span>`;
+                const detail = `<span class="text-xs text-slate-600">${esc(mkHasil(r))}<br>${esc(r.ujian || '-')}${db.peran === 'admin' ? '<br>' + esc(r.semester + ' ' + r.tahun) : ''}</span>`;
                 return `
                     <tr class="hover:bg-slate-50 transition">
                         <td class="px-4 py-3">

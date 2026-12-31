@@ -690,7 +690,7 @@
                                         <th class="px-4 py-3 w-12 text-center">No</th>
                                         <th class="px-4 py-3 w-48">Matakuliah</th>
                                         <th class="px-4 py-3">Pertanyaan</th>
-                                        <th class="px-4 py-3 w-36 text-center">Bobot Tertinggi</th>
+                                        <th class="px-4 py-3 w-36 text-center">Skor per Soal</th>
                                         <th class="px-4 py-3 w-32 text-center">Aksi</th>
                                     </tr>
                                 </thead>
@@ -1949,13 +1949,18 @@
                 return;
             }
             tbody.innerHTML = list.map((q, idx) => {
-                const maxScore = Math.max(...q.options.map(o => o.score));
+                // skor = 100 / jumlah soal diujikan; sebelum diatur, dipakai jumlah soal di bank
+                const bank = bankMk(q.category).length;
+                const paket = ((db.settings || {}).paket || {})[rapi(q.category)];
+                const n = paket && paket.n <= bank ? paket.n : bank;
+                const skor = (Math.round(10000 / n) / 100).toLocaleString('id-ID');
+                const tanda = (10000 % n) ? '≈' : '=';
                 return `
                     <tr class="hover:bg-slate-50 transition">
                         <td class="px-4 py-3 text-center font-semibold text-slate-500">${idx + 1}</td>
                         <td class="px-4 py-3"><span class="px-2.5 py-1 rounded-full bg-blue-50 text-royal-700 text-xs font-bold">${esc(q.category)}</span>${db.peran === 'admin' ? `<div class="text-[11px] text-slate-500 mt-1">${esc(q.akun || 'Umum')}</div>` : ''}</td>
                         <td class="px-4 py-3 text-slate-800 max-w-md"><div class="line-clamp-2">${esc(q.text)}</div></td>
-                        <td class="px-4 py-3 text-center font-bold text-emerald-600">${maxScore}</td>
+                        <td class="px-4 py-3 text-center font-bold text-emerald-600">${skor}<div class="text-[11px] font-normal text-slate-500 whitespace-nowrap">× ${n} soal ${tanda} 100</div></td>
                         <td class="px-4 py-3 text-center">
                             <div class="inline-flex gap-1.5">
                                 <button onclick="openQuestionModal('${esc(q.id)}')" class="w-8 h-8 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-600" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>

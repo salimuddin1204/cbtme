@@ -302,11 +302,26 @@ function batasi_(soal, paket) {
   });
 }
 
+const bulat_ = n => Math.round(n * 100) / 100;
+
+// Nilai maksimum tiap matakuliah = 100: skor per soal = 100 / jumlah soal diujikan.
+// Bobot opsi di Bank Soal dipakai sebagai perbandingan (bobot tertinggi = skor penuh).
+function bobot100_(soal) {
+  const jumlah = {};
+  soal.forEach(q => jumlah[q.category] = (jumlah[q.category] || 0) + 1);
+  return soal.map(q => {
+    const maks = Math.max.apply(null, q.options.map(o => o.score));
+    const per = 100 / jumlah[q.category];
+    return Object.assign({}, q, {options: q.options.map(o =>
+      Object.assign({}, o, {score: maks > 0 ? o.score / maks * per : 0}))});
+  });
+}
+
 // soal yang sudah dikunci saat ujian dimulai, dengan urutan milik peserta tersebut
 const soalUjian_ = (st, npm) => {
-  if (!st || !st.ids) return batasi_(soalPeserta_(npm), paket_());
+  if (!st || !st.ids) return bobot100_(batasi_(soalPeserta_(npm), paket_()));
   const peta = new Map(soal_().map(q => [q.id, q]));
-  return st.ids.map(id => peta.get(id)).filter(Boolean);
+  return bobot100_(st.ids.map(id => peta.get(id)).filter(Boolean));
 };
 
 // matakuliah (huruf kecil) yang diampu dosen ini untuk satu mahasiswa
@@ -335,7 +350,7 @@ function hasilUntuk_(s) {
     return daftar.concat(Object.assign(r, {
       categoryScores: pilih(r.categoryScores), maksimum: pilih(r.maksimum), matakuliah: kode.join(', '),
       kelas: kelasDari_(r.npm, mhs.filter(m => milik_(m, s))),
-      totalScore: kode.reduce((t, k) => t + r.categoryScores[k], 0), passed: lulus,
+      totalScore: bulat_(kode.reduce((t, k) => t + r.categoryScores[k], 0)), passed: lulus,
       dijawab: hitung.length ? hitung.reduce((t, h) => t + h.dijawab, 0) : r.dijawab,
       jumlah: hitung.reduce((t, h) => t + h.jumlah, 0)
     }));
@@ -375,9 +390,9 @@ function hasil_() {
       hitung[d[4]].jumlah++;
       if (d[1]) hitung[d[4]].dijawab++;
       categoryScores[d[4]] = (categoryScores[d[4]] || 0) + d[3];
-      maksimum[d[4]] = (maksimum[d[4]] || 0) + (bobot[d[0]] || Math.max(d[3], 5));
+      maksimum[d[4]] = (maksimum[d[4]] || 0) + (d[5] || bobot[d[0]] || Math.max(d[3], 5));
     });
-    Object.keys(categoryScores).forEach(k => { if (!maksimum[k]) maksimum[k] = bank[k] || 0; });
+    Object.keys(categoryScores).forEach(k => { categoryScores[k] = bulat_(categoryScores[k]); maksimum[k] = bulat_(maksimum[k] || bank[k] || 0); });
     return {maksimum, hitung, kosong: r.get('kosong'), dijawab: r.get('dijawab'), kelas: r.get('kelas'), matakuliah: r.get('matakuliah'),
       semester: r.get('Semester'), tahun: r.get('Tahun Akademik'), username: pemilik_(r, users), name: r.get('nama'),
       npm: r.get('npm'), startTime: r.get('mulai'), endTime: r.get('selesai') || r.get('waktu'), duration: r.get('durasi'),
@@ -579,7 +594,7 @@ function beranda(sid) {
     total: soal.length,
     kategori: !izin.info_ujian ? [] : kategori_(soal).map(k => {
       const jumlah = soal.filter(q => q.category === k.kode).length;
-      return {kode: k.kode, nama: k.nama, jumlah, minimal: Math.ceil(jumlah * 5 * k.ambang / k.acuan)};
+      return {kode: k.kode, nama: k.nama, jumlah, minimal: jumlah ? Math.ceil(100 * k.ambang / k.acuan) : 0};
     }),
     selesai: daftarMk.length ? daftarMk.every(m => m.selesai) : false,
     // ringkasan pengerjaan, tanpa skor, sehingga selalu boleh dilihat peserta
@@ -651,8 +666,9 @@ function kirimHasil_(u, st) {
       const o = q.options.find(x => x.label === st.jawab[q.id]);
       if (o) skor[t] += o.score;
     });
+    Object.keys(skor).forEach(k => { skor[k] = bulat_(skor[k]); maks[k] = bulat_(maks[k] || 0); });
     const lulus = kat.every(k => skor[k.kode] >= Math.ceil((maks[k.kode] || 0) * k.ambang / k.acuan));
-    const total = Object.keys(skor).reduce((a, k) => a + skor[k], 0);
+    const total = bulat_(Object.keys(skor).reduce((a, k) => a + skor[k], 0));
     const kini = Math.min(Date.now(), st.akhir), detik = Math.max(1, Math.round((kini - st.mulai) / 1000));
     const jam = t => Utilities.formatDate(new Date(t), 'Asia/Jakarta', 'dd-MM-yyyy HH:mm');
     const durasi = [Math.floor(detik / 3600), Math.floor(detik % 3600 / 60), detik % 60]
@@ -663,7 +679,7 @@ function kirimHasil_(u, st) {
     const jawaban = JSON.stringify(soal.map(q => {
       const maks = Math.max.apply(null, q.options.map(o => o.score));
       const o = q.options.find(x => x.label === st.jawab[q.id]);
-      return [q.id, o ? o.label : '', q.options.filter(x => x.score === maks).map(x => x.label).join(','), o ? o.score : 0, q.category];
+      return [q.id, o ? o.label : '', q.options.filter(x => x.score === maks).map(x => x.label).join(','), o ? o.score : 0, q.category, maks];
     }));
     const p = st.semester ? st : aktif_() || {};
     tambah_('Hasil', Object.assign({Semester: p.semester || '', 'Tahun Akademik': p.tahun || '', username: u, nama, kelas: kelasDari_(npm, mhsAktif_()), dijawab: soal.filter(q => st.jawab[q.id]).length, kosong: soal.map((q, i) => st.jawab[q.id] ? '' : i + 1).filter(Boolean).join(',') || '-', mulai: jam(st.mulai), selesai: jam(kini), waktu: jam(kini),
@@ -1006,7 +1022,7 @@ function dataLive(sid) {
   Object.keys(jalan).forEach(u => {
     const st = jalan[u], x = users.find(r => r.get('username') === u), npm = x ? x.get('nidn/npm') : '';
     const mk = mkDiampu_(s, npm, mhs);
-    const daftar = soal.filter(q => (!st.ids || st.ids.indexOf(q.id) >= 0) && (admin || mk.indexOf(rapi_(q.category)) >= 0));
+    const daftar = soalUjian_(st, npm).filter(q => (admin || mk.indexOf(rapi_(q.category)) >= 0));
     if (!admin && !daftar.length) return;
     const sisa = Math.max(0, st.akhir - Date.now());
     let dijawab = 0, skor = 0;
@@ -1015,7 +1031,7 @@ function dataLive(sid) {
       if (o) { dijawab++; skor += o.score; }
     });
     sedang.push({nama: (x && x.get('nama')) || u, npm, kelas: kelasDari_(npm, mhs), total: daftar.length,
-      dijawab, skor, sisa, status: sisa ? 'Mengerjakan' : 'Waktu habis'});
+      dijawab, skor: bulat_(skor), sisa, status: sisa ? 'Mengerjakan' : 'Waktu habis'});
   });
   const selesai = hasilUntuk_(s).filter(r => !jalan[r.username]).map(r => {
     const jumlah = r.jumlah || Object.values(r.hitung).reduce((t, h) => t + h.jumlah, 0);
@@ -1169,7 +1185,7 @@ function detailHasil(sid, username, mk0) {
   return {rekam, daftar: data.map(d => {
     const q = soal.find(x => x.id === d[0]);
     return {text: q ? q.text : '(Soal sudah dihapus dari Bank Soal)', category: d[4] || (q ? q.category : ''),
-      jawab: d[1], jawabTeks: teks(q, d[1]), kunci: d[2], kunciTeks: teks(q, d[2]), skor: d[3]};
+      jawab: d[1], jawabTeks: teks(q, d[1]), kunci: d[2], kunciTeks: teks(q, d[2]), skor: d[3] == null ? null : bulat_(d[3])};
   })};
 }
 
